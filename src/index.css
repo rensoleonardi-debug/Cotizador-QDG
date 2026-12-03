@@ -1,0 +1,102 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --fluent-canvas: #f3f3f3;
+    --fluent-mica: rgba(243, 243, 243, 0.86);
+    --fluent-surface: #ffffff;
+    --fluent-surface-alt: #f9f9f9;
+    --fluent-border: #e2e2e2;
+    --fluent-border-strong: #cccccc;
+    --fluent-text: #1a1a1a;
+    --fluent-text-muted: #5c5c5c;
+    --fluent-accent: #0067c0;
+    --fluent-accent-hover: #005a9e;
+  }
+
+  .dark {
+    --fluent-canvas: #202020;
+    --fluent-mica: rgba(32, 32, 32, 0.88);
+    --fluent-surface: #2b2b2b;
+    --fluent-surface-alt: #252525;
+    --fluent-border: #3b3b3b;
+    --fluent-border-strong: #505050;
+    --fluent-text: #f3f3f3;
+    --fluent-text-muted: #b0b0b0;
+    --fluent-accent: #4cc2ff;
+    --fluent-accent-hover: #60cdff;
+  }
+
+  html {
+    font-family: 'Segoe UI Variable', 'Segoe UI', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--fluent-canvas);
+    color: var(--fluent-text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--fluent-canvas);
+    color: var(--fluent-text);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.fluent-mica {
+  background-color: var(--fluent-mica);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+
+.fluent-card {
+  background-color: var(--fluent-surface);
+  border: 1px solid var(--fluent-border);
+  border-radius: 8px;
+}
+
+.fluent-input {
+  border-radius: 4px;
+  border: 1px solid var(--fluent-border-strong);
+  background-color: var(--fluent-surface);
+  color: var(--fluent-text);
+  transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fluent-input:focus {
+  outline: none;
+  border-color: var(--fluent-accent);
+  box-shadow: 0 0 0 1px var(--fluent-accent);
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-sheet {
+    position: static !important;
+    inset: auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+}

@@ -1,0 +1,354 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculateImposition, calculateLaserClicks, isSheetOverA4 } from './impositionEngine';
+import { calculatePlotterLayout } from './plotterEngine';
+import { computeItemPricing, computeQuoteTotals, roundCommercial } from './pricingEngine';
+import { formatARS, generateQuoteNumber, generateWhatsAppMessage } from './formatters';
+import {
+  LaserFinishing,
+  PaperSubstrate,
+  Quote,
+  StudioSettings,
+  VinylRoll,
+} from '../types/domain';
+
+const mockSettings: StudioSettings = {
+  id: 'default',
+  studioName: 'Estudio Austral Gráfica',
+  logoBase64: '',
+  cuit: '20-34567890-1',
+  taxCondition: 'Monotributo Categoría D',
+  address: 'Av. Corrientes 1234, CABA',
+  phone: '+54 9 11 5555-0000',
+  email: 'hola@estudioaustral.com.ar',
+  alias: 'ESTUDIO.AUSTRAL.MP',
+  cbu: '0000003100012345678901',
+  defaultDepositPercent: 50,
+  defaultValidityDays: 7,
+  legalNotes: 'Precios expresados en pesos argentinos.',
+  hourlyRateDesign: 18000,
+  hourlyCostInternalDesign: 7000,
+  hourlyRateWorkshop: 12000,
+  hourlyCostInternalWorkshop: 5000,
+  editableFilesSurchargePct: 35,
+  expressSurchargePct: 30,
+  complexityMultipliers: {
+    basico: 1.0,
+    estandar: 1.25,
+    complejo: 1.5,
+  },
+  clickCostColor: 140,
+  clickCostBW: 35,
+  clickPriceColor: 380,
+  clickPriceBW: 110,
+  doubleClickOverA4: true,
+  laserMarginMultiplierConsumidor: 1,
+  guildDiscountLaserPct: 22,
+  guildDiscountDesignPct: 20,
+  guildDiscountPlotterPct: 20,
+  volumeDiscountTiers: [
+    { id: 't1', minSheets: 50, discountPercent: 10 },
+    { id: 't2', minSheets: 200, discountPercent: 20 },
+  ],
+  plotterDragWasteCm: 5,
+  plotterMinBillableMeters: 0.5,
+  transferPaperPricePerMeter: 3200,
+  transferPaperCostPerMeter: 1400,
+  weedingPriceByDifficulty: {
+    baja: 2500,
+    media: 5000,
+    alta: 9000,
+  },
+  nextQuoteSequence: 1,
+};
+
+const mockPapers: PaperSubstrate[] = [
+  {
+    id: 'p1',
+    name: 'Ilustración Mate 300g',
+    type: 'Ilustración Mate',
+    grammage: 300,
+    costPerSheet: 260,
+    pricePerSheet: 650,
+    defaultSheetPreset: 'SRA3',
+    active: true,
+  },
+];
+
+const mockFinishings: LaserFinishing[] = [
+  {
+    id: 'f1',
+    name: 'Guillotinado final',
+    unitType: 'fijo',
+    costPerUnit: 800,
+    pricePerUnit: 2500,
+    active: true,
+  },
+  {
+    id: 'f2',
+    name: 'Laminado Mate (Simple Faz)',
+    unitType: 'por_pliego',
+    costPerUnit: 180,
+    pricePerUnit: 550,
+    active: true,
+  },
+];
+
+const mockRolls: VinylRoll[] = [
+  {
+    id: 'r1',
+    name: 'Vinilo Calandrado Mate 61cm',
+    materialType: 'Calandrado Mate',
+    totalWidthCm: 61,
+    usableWidthCm: 58,
+    costPerLinearMeter: 4500,
+    pricePerLinearMeter: 12000,
+    active: true,
+  },
+];
+
+test('impositionEngine optimiza corte híbrido guillotinable y respeta bloqueo de rotación', () => {
+  // Pieza 120x190 en SRA3 (320x450) con 5mm de pinza -> 310x440 imprimible
+  // Pura vertical: 2x2=4. Pura horizontal: 1x3=3. Híbrida vertical: 1 col (120x190 -> 2 u.) + 190mm resto (190x120 -> 3 u.) = 5 u.
+  const hybrid = calculateImposition({
+    sheetWidthMm: 320,
+    sheetHeightMm: 450,
+    pieceWidthMm: 120,
+    pieceHeightMm: 190,
+    marginTopMm: 5,
+    marginBottomMm: 5,
+    marginLeftMm: 5,
+    marginRightMm: 5,
+    gapMm: 0,
+    allowRotation: true,
+    quantity: 50,
+    extraSpoilageSheets: 3,
+  });
+
+  assert.equal(hybrid.fitsOnSheet, true);
+  assert.equal(hybrid.piecesPerSheet, 5);
+  assert.equal(hybrid.strategy, 'hibrido_vertical');
+  assert.equal(hybrid.guillotineCuts.length, 1);
+  assert.equal(hybrid.sheetsRequired, 10);
+  assert.equal(hybrid.totalSheetsWithSpoilage, 13);
+
+  const locked = calculateImposition({
+    sheetWidthMm: 320,
+    sheetHeightMm: 450,
+    pieceWidthMm: 120,
+    pieceHeightMm: 190,
+    marginTopMm: 5,
+    marginBottomMm: 5,
+    marginLeftMm: 5,
+    marginRightMm: 5,
+    gapMm: 0,
+    allowRotation: false,
+    quantity: 50,
+    extraSpoilageSheets: 3,
+  });
+
+  assert.equal(locked.piecesPerSheet, 4);
+  assert.equal(locked.strategy, 'vertical');
+});
+
+test('impositionEngine aplica regla de doble clic sobre A4 y modos de color', () => {
+  assert.equal(isSheetOverA4(210, 297), false);
+  assert.equal(isSheetOverA4(320, 450), true);
+
+  const a4Clicks = calculateLaserClicks(10, 210, 297, '4/4', true);
+  assert.equal(a4Clicks.isDoubleClickApplied, false);
+  assert.equal(a4Clicks.colorClicks, 20);
+
+  const sra3Clicks = calculateLaserClicks(10, 320, 450, '4/1', true);
+  assert.equal(sra3Clicks.isDoubleClickApplied, true);
+  assert.equal(sra3Clicks.clicksPerSide, 2);
+  assert.equal(sra3Clicks.colorClicks, 20);
+  assert.equal(sra3Clicks.bwClicks, 20);
+});
+
+test('plotterEngine calcula metro lineal directo con arrastre y mínimo, y por elementos con rotación', () => {
+  const linear = calculatePlotterLayout({
+    mode: 'metro_lineal',
+    totalWidthCm: 61,
+    usableWidthCm: 58,
+    dragWasteCm: 5,
+    minBillableMeters: 0.5,
+    linearLengthCm: 30,
+    pieceWidthMm: 100,
+    pieceHeightMm: 100,
+    gapMm: 4,
+    quantity: 1,
+    allowRotation: true,
+  });
+
+  assert.equal(linear.valid, true);
+  assert.equal(linear.calculatedLinearMeters, 0.35);
+  assert.equal(linear.billableLinearMeters, 0.5);
+  assert.equal(linear.minApplied, true);
+
+  const elements = calculatePlotterLayout({
+    mode: 'elementos',
+    totalWidthCm: 61,
+    usableWidthCm: 58,
+    dragWasteCm: 5,
+    minBillableMeters: 0.5,
+    linearLengthCm: 100,
+    pieceWidthMm: 280,
+    pieceHeightMm: 140,
+    gapMm: 4,
+    quantity: 8,
+    allowRotation: true,
+  });
+
+  // Rotado (140mm) entra 4 columnas en 580mm: 140*4 + 4*3 = 572mm <= 580mm -> 2 filas * 280mm + 4mm = 564mm = 0.564m + 0.05m = 0.614m
+  assert.equal(elements.valid, true);
+  assert.equal(elements.columns, 4);
+  assert.equal(elements.rows, 2);
+  assert.equal(elements.rotated, true);
+  assert.equal(elements.billableLinearMeters, 0.614);
+});
+
+test('pricingEngine recalcula perfil Consumidor Final vs Gremio y multi-escala', () => {
+  const laserResCF = computeItemPricing(
+    {
+      id: 'item-1',
+      kind: 'laser',
+      title: 'Tarjetas Personales',
+      paperId: 'p1',
+      paperName: 'Ilustración Mate 300g',
+      sheetPreset: 'SRA3',
+      sheetWidthMm: 320,
+      sheetHeightMm: 450,
+      pieceWidthMm: 90,
+      pieceHeightMm: 50,
+      marginTopMm: 5,
+      marginBottomMm: 5,
+      marginLeftMm: 5,
+      marginRightMm: 5,
+      gapMm: 3,
+      allowRotation: true,
+      extraSpoilageSheets: 2,
+      colorMode: '4/4',
+      quantities: [100, 250, 500],
+      selectedScaleIndex: 1,
+      includePrepressFee: true,
+      prepressPrice: 3000,
+      prepressCost: 1000,
+      selectedFinishingIds: ['f1', 'f2'],
+    },
+    'consumidor_final',
+    mockSettings,
+    mockPapers,
+    mockFinishings,
+    mockRolls
+  );
+
+  const laserResGremio = computeItemPricing(
+    {
+      id: 'item-1',
+      kind: 'laser',
+      title: 'Tarjetas Personales',
+      paperId: 'p1',
+      paperName: 'Ilustración Mate 300g',
+      sheetPreset: 'SRA3',
+      sheetWidthMm: 320,
+      sheetHeightMm: 450,
+      pieceWidthMm: 90,
+      pieceHeightMm: 50,
+      marginTopMm: 5,
+      marginBottomMm: 5,
+      marginLeftMm: 5,
+      marginRightMm: 5,
+      gapMm: 3,
+      allowRotation: true,
+      extraSpoilageSheets: 2,
+      colorMode: '4/4',
+      quantities: [100, 250, 500],
+      selectedScaleIndex: 1,
+      includePrepressFee: true,
+      prepressPrice: 3000,
+      prepressCost: 1000,
+      selectedFinishingIds: ['f1', 'f2'],
+    },
+    'gremio',
+    mockSettings,
+    mockPapers,
+    mockFinishings,
+    mockRolls
+  );
+
+  assert.equal(laserResCF.scales.length, 3);
+  assert.ok(laserResCF.activeScale.subtotalPrice > laserResGremio.activeScale.subtotalPrice);
+  assert.equal(laserResCF.activeScale.costTotal, laserResGremio.activeScale.costTotal);
+  assert.equal(roundCommercial(1210, 500), 1500);
+  assert.equal(roundCommercial(1000, 500), 1000);
+});
+
+test('formatters genera ARS, número de presupuesto y texto WhatsApp sin errores', () => {
+  assert.ok(formatARS(12500).includes('12.500'));
+  assert.equal(generateQuoteNumber(42, 2026), 'PRES-2026-0042');
+
+  const designRes = computeItemPricing(
+    {
+      id: 'd1',
+      kind: 'diseno',
+      title: 'Diseño de Logotipo',
+      category: 'Identidad Visual',
+      description: 'Marca principal',
+      pricingMode: 'fija',
+      baseTariff: 120000,
+      estimatedHours: 8,
+      complexity: 'estandar',
+      proposalsIncluded: 3,
+      revisionsIncluded: 3,
+      extraRevisionsCount: 0,
+      extraRevisionPrice: 15000,
+      includeEditableFiles: true,
+      isExpress: false,
+    },
+    'consumidor_final',
+    mockSettings,
+    mockPapers,
+    mockFinishings,
+    mockRolls
+  );
+
+  const totals = computeQuoteTotals([designRes], 50);
+  const quote: Quote = {
+    id: 'q1',
+    number: 'PRES-2026-0001',
+    createdAt: '2026-12-03T12:00:00.000Z',
+    updatedAt: '2026-12-03T12:00:00.000Z',
+    validUntil: '2026-12-10T12:00:00.000Z',
+    status: 'borrador',
+    profile: 'consumidor_final',
+    clientName: 'María López',
+    projectTitle: 'Identidad Café Sur',
+    deliveryTimeframe: '5 días hábiles',
+    depositPercent: 50,
+    items: [
+      {
+        id: 'd1',
+        kind: 'diseno',
+        title: 'Diseño de Logotipo',
+        category: 'Identidad Visual',
+        description: 'Marca principal',
+        pricingMode: 'fija',
+        baseTariff: 120000,
+        estimatedHours: 8,
+        complexity: 'estandar',
+        proposalsIncluded: 3,
+        revisionsIncluded: 3,
+        extraRevisionsCount: 0,
+        extraRevisionPrice: 15000,
+        includeEditableFiles: true,
+        isExpress: false,
+      },
+    ],
+  };
+
+  const wa = generateWhatsAppMessage(quote, mockSettings, { d1: designRes }, totals);
+  assert.ok(wa.includes('*Estudio Austral Gráfica*'));
+  assert.ok(wa.includes('PRES-2026-0001'));
+  assert.ok(wa.includes('ESTUDIO.AUSTRAL.MP'));
+});

@@ -1,0 +1,6 @@
+{
+  "name": "GrafiQuote Studio — Presupuestos Gráficos",
+  "description": "Sistema PWA de presupuestos y gestión gráfica para estudio de diseño, impresión láser hasta SRA3 y plotter de corte.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
