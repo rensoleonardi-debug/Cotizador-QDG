@@ -27,12 +27,7 @@ Funciona **100% offline** utilizando **IndexedDB (Dexie.js)** en el navegador y 
    - Motor `plotterEngine.ts` para cálculo por **Metro Lineal Directo** (con arrastre de rodillos y mínimo facturable) o por **Tamaño y Cantidad de Elementos** sobre ancho útil de bobina.
    - Pelado/despuntillado, papel transfer posicionador y servicio de colocación.
 
-5. **Asistente de IA para Pedidos (Gemini 2.5 Flash)**
-   - Analiza conversaciones pegadas de WhatsApp o correos electrónicos mediante la API REST de Google Gemini.
-   - La API Key se guarda exclusivamente en el `localStorage` del navegador (nunca se incluye en el código fuente).
-   - Detecta cliente, perfil sugerido, ítems técnicos y datos faltantes para volcar al presupuesto o copiar una consulta cordial.
-
-6. **Salidas, Tarifarios, Respaldo e Historial**
+5. **Salidas, Tarifarios, Respaldo e Historial**
    - **Exportación a PDF Editorial** descargable y versión imprimible con numeración correlativa (`PRES-2026-0001`), seña y datos bancarios (Alias / CBU / CUIT).
    - **Copiado para WhatsApp** con formato nativo (`*negritas*`, `_cursivas_`).
    - **Orden de Trabajo Interna (Hoja de Taller)** sin precios para presupuestos aprobados, incluyendo diagrama de corte y sustrato exacto.

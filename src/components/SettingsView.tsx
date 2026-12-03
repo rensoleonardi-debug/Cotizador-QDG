@@ -1,11 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Check, Download, KeyRound, Save, Upload } from 'lucide-react';
-import {
-  exportFullBackup,
-  getGeminiApiKey,
-  importFullBackup,
-  setGeminiApiKey,
-} from '../db/database';
+import { Check, Download, Save, Upload } from 'lucide-react';
+import { exportFullBackup, importFullBackup } from '../db/database';
 import { BackupPayload, StudioSettings } from '../types/domain';
 
 interface SettingsViewProps {
@@ -20,7 +15,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onReloadDatabase,
 }) => {
   const [draft, setDraft] = useState<StudioSettings>(settings);
-  const [geminiKey, setGeminiKey] = useState<string>(() => getGeminiApiKey());
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -28,7 +22,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     await onSaveSettings(draft);
-    setGeminiApiKey(geminiKey);
     setSavedToast('Configuración guardada correctamente.');
     setTimeout(() => setSavedToast(null), 2500);
   };
@@ -94,7 +87,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             Ajustes del Estudio, Parámetros Técnicos y Respaldo
           </h2>
           <p className="text-xs text-[#5C5C5C] dark:text-[#B0B0B0]">
-            Datos fiscales argentinos, parámetros de cálculo, API Key de Gemini y respaldo JSON
+            Datos fiscales argentinos, parámetros de cálculo y respaldo JSON
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -483,66 +476,46 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      {/* API Key Gemini + Respaldo JSON */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="fluent-card p-4">
-          <div className="flex items-center gap-2 border-b border-[#E2E2E2] pb-2 dark:border-[#3B3B3B]">
-            <KeyRound className="h-4 w-4 text-[#0067C0] dark:text-[#4CC2FF]" />
-            <h3 className="text-sm font-semibold">API Key de Google Gemini (localStorage)</h3>
-          </div>
-          <p className="mt-2 text-xs text-[#5C5C5C] dark:text-[#B0B0B0]">
-            Se almacena únicamente en tu navegador local (nunca en el código ni en respaldos JSON).
-          </p>
+      {/* Respaldo JSON */}
+      <section className="fluent-card p-4">
+        <h3 className="border-b border-[#E2E2E2] pb-2 text-sm font-semibold dark:border-[#3B3B3B]">
+          Respaldo y Restauración de Base de Datos (JSON)
+        </h3>
+        <p className="mt-2 text-xs text-[#5C5C5C] dark:text-[#B0B0B0]">
+          Exportá todos tus presupuestos, clientes, tarifarios e insumos en un archivo único para
+          resguardo o migración entre equipos.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:bg-[#F3F3F3] dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-[#F3F3F3] dark:hover:bg-[#353535] cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Exportar respaldo .JSON
+          </button>
+
           <input
-            type="password"
-            placeholder="AIzaSy..."
-            aria-label="API Key de Google Gemini en ajustes"
-            value={geminiKey}
-            onChange={(e) => setGeminiKey(e.target.value)}
-            className="fluent-input mt-2.5 w-full px-2.5 py-1.5 font-mono text-xs"
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportJson}
+            className="hidden"
+            id="restore-json-input"
           />
-        </section>
-
-        <section className="fluent-card p-4">
-          <h3 className="border-b border-[#E2E2E2] pb-2 text-sm font-semibold dark:border-[#3B3B3B]">
-            Respaldo y Restauración de Base de Datos (JSON)
-          </h3>
-          <p className="mt-2 text-xs text-[#5C5C5C] dark:text-[#B0B0B0]">
-            Exportá todos tus presupuestos, clientes, tarifarios e insumos en un archivo único para
-            resguardo o migración entre equipos.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:bg-[#F3F3F3] dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-[#F3F3F3] dark:hover:bg-[#353535] cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Exportar respaldo .JSON
-            </button>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleImportJson}
-              className="hidden"
-              id="restore-json-input"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:bg-[#F3F3F3] dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-[#F3F3F3] dark:hover:bg-[#353535] cursor-pointer"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Importar respaldo .JSON
-            </button>
-          </div>
-          {backupError && (
-            <p className="mt-2 text-xs text-red-600 dark:text-red-400">{backupError}</p>
-          )}
-        </section>
-      </div>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:bg-[#F3F3F3] dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-[#F3F3F3] dark:hover:bg-[#353535] cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Importar respaldo .JSON
+          </button>
+        </div>
+        {backupError && (
+          <p className="mt-2 text-xs text-red-600 dark:text-red-400">{backupError}</p>
+        )}
+      </section>
     </form>
   );
 };

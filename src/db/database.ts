@@ -19,8 +19,6 @@ import {
   SEED_VINYL_ROLLS,
 } from './seedData';
 
-const GEMINI_KEY_STORAGE = 'grafiquote_gemini_api_key';
-
 export class GrafiQuoteDB extends Dexie {
   settings!: Table<StudioSettings, string>;
   designServices!: Table<DesignService, string>;
@@ -165,25 +163,4 @@ export async function importFullBackup(payload: BackupPayload): Promise<void> {
       }
     }
   );
-}
-
-export function getGeminiApiKey(): string {
-  try {
-    return window.localStorage.getItem(GEMINI_KEY_STORAGE) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function setGeminiApiKey(apiKey: string): void {
-  try {
-    const trimmed = apiKey.trim();
-    if (trimmed) {
-      window.localStorage.setItem(GEMINI_KEY_STORAGE, trimmed);
-    } else {
-      window.localStorage.removeItem(GEMINI_KEY_STORAGE);
-    }
-  } catch {
-    // Ignorar error de almacenamiento restringido
-  }
 }

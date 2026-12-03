@@ -98,11 +98,17 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    loadAll().then((loadedSettings) => {
-      if (!mounted) return;
-      setActiveQuote(createEmptyQuote(loadedSettings));
-      setLoading(false);
-    });
+    loadAll()
+      .then((loadedSettings) => {
+        if (!mounted) return;
+        setActiveQuote(createEmptyQuote(loadedSettings));
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setActiveQuote(createEmptyQuote(DEFAULT_SETTINGS));
+        setLoading(false);
+      });
     return () => {
       mounted = false;
     };

@@ -9,7 +9,6 @@ import {
   Printer,
   Save,
   Scissors,
-  Sparkles,
   Wrench,
 } from 'lucide-react';
 import { computeItemPricing, computeQuoteTotals } from '../engines/pricingEngine';
@@ -23,14 +22,12 @@ import {
   LaserQuoteItem,
   PaperSubstrate,
   PlotterQuoteItem,
-  ProfileType,
   Quote,
   QuoteItem,
   QuoteStatus,
   StudioSettings,
   VinylRoll,
 } from '../types/domain';
-import { AIAssistantModal } from './AIAssistantModal';
 import { DesignItemEditor } from './DesignItemEditor';
 import { LaserItemEditor } from './LaserItemEditor';
 import { PdfExportModal } from './PdfExportModal';
@@ -74,7 +71,6 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [copiedWA, setCopiedWA] = useState(false);
-  const [showAIModal, setShowAIModal] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [showWorkshopModal, setShowWorkshopModal] = useState(false);
 
@@ -242,21 +238,6 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
     setTimeout(() => setCopiedWA(false), 2500);
   };
 
-  const handleApplyAI = (payload: {
-    clientName?: string;
-    projectTitle?: string;
-    profile: ProfileType;
-    items: QuoteItem[];
-  }) => {
-    onChangeQuote({
-      ...quote,
-      clientName: payload.clientName ?? quote.clientName,
-      projectTitle: payload.projectTitle ?? quote.projectTitle,
-      profile: payload.profile,
-      items: [...quote.items, ...payload.items],
-    });
-  };
-
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
       {/* Columna principal: Cabecera + Ítems */}
@@ -412,14 +393,6 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
                 <Scissors className="h-3.5 w-3.5 text-[#0067C0] dark:text-[#4CC2FF]" />
                 + Plotter de Corte
               </button>
-              <button
-                type="button"
-                onClick={() => setShowAIModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#0067C0]/40 bg-[#0067C0]/8 px-3 py-1.5 text-xs font-medium text-[#0067C0] hover:bg-[#0067C0]/15 dark:border-[#4CC2FF]/40 dark:bg-[#4CC2FF]/10 dark:text-[#4CC2FF] whitespace-nowrap cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Asistente IA (WhatsApp/Mail)
-              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -498,7 +471,7 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
             </h3>
             <p className="mt-1 max-w-md text-xs text-[#5C5C5C] dark:text-[#B0B0B0]">
               Combiná ítems de Diseño Gráfico, Impresión Láser (hasta SRA3+) y Plotter de Corte en
-              una misma cotización, o pegá un mensaje de WhatsApp en el Asistente IA.
+              una misma cotización.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button
@@ -620,16 +593,6 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
           depositPercent={quote.depositPercent}
         />
       </div>
-
-      <AIAssistantModal
-        isOpen={showAIModal}
-        onClose={() => setShowAIModal(false)}
-        designServices={designServices}
-        papers={papers}
-        rolls={rolls}
-        settings={settings}
-        onApplyToQuote={handleApplyAI}
-      />
 
       <PdfExportModal
         isOpen={showPdfModal}
