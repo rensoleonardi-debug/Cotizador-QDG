@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS: StudioSettings = {
   email: 'presupuestos@talleraustral.com.ar',
   alias: 'TALLER.AUSTRAL.GRAFICA',
   cbu: '0000003100084920112233',
-  defaultDepositPercent: 50,
+  defaultDepositPercent: 0,
   defaultValidityDays: 7,
   legalNotes:
     'Presupuesto expresado en pesos argentinos ($). No incluye IVA salvo aclaración expresa. La producción comienza una vez acreditada la seña y aprobados los originales finales.',

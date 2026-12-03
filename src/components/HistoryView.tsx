@@ -33,6 +33,7 @@ interface HistoryViewProps {
   onCloneQuote: (quote: Quote) => Promise<void>;
   onUpdateStatus: (quoteId: string, status: QuoteStatus) => Promise<void>;
   onDeleteQuote: (quoteId: string) => Promise<void>;
+  onSaveSettings?: (updated: StudioSettings) => Promise<void>;
 }
 
 const STATUS_LABELS: Record<QuoteStatus, string> = {
@@ -61,6 +62,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onCloneQuote,
   onUpdateStatus,
   onDeleteQuote,
+  onSaveSettings,
 }) => {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'todos' | QuoteStatus>('todos');
@@ -323,6 +325,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             Object.values(computedByQuote[pdfQuote.id].itemResults),
             pdfQuote.depositPercent
           )}
+          onSaveSettings={onSaveSettings}
         />
       )}
 

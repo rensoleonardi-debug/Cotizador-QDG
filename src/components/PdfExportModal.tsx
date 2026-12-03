@@ -1,9 +1,10 @@
-import React from 'react';
-import { Download, Printer, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Download, ImagePlus, Printer, Trash2, X } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { ComputedItemResult, Quote, StudioSettings } from '../types/domain';
 import { QuoteTotals } from '../engines/pricingEngine';
 import { formatARS, formatDateAR } from '../engines/formatters';
+import { detectPdfImageFormat, readLogoImageFile } from '../engines/logoHelper';
 
 interface PdfExportModalProps {
   isOpen: boolean;
@@ -12,6 +13,7 @@ interface PdfExportModalProps {
   settings: StudioSettings;
   itemResults: Record<string, ComputedItemResult>;
   totals: QuoteTotals;
+  onSaveSettings?: (updated: StudioSettings) => Promise<void>;
 }
 
 export const PdfExportModal: React.FC<PdfExportModalProps> = ({
@@ -21,8 +23,34 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   settings,
   itemResults,
   totals,
+  onSaveSettings,
 }) => {
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+
   if (!isOpen) return null;
+
+  const handleQuickLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onSaveSettings) return;
+    setLogoError(null);
+    try {
+      const dataUrl = await readLogoImageFile(file);
+      await onSaveSettings({ ...settings, logoBase64: dataUrl });
+    } catch (err) {
+      setLogoError(
+        err instanceof Error ? err.message : 'Error al cargar el logotipo JPG o PNG.'
+      );
+    } finally {
+      if (logoInputRef.current) logoInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    if (!onSaveSettings) return;
+    setLogoError(null);
+    await onSaveSettings({ ...settings, logoBase64: '' });
+  };
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -30,16 +58,28 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     const margin = 16;
     let y = 18;
 
-    // Logo si existe
+    // Logo si existe (JPG o PNG manteniendo proporción original)
+    let logoOffsetMm = 0;
     if (settings.logoBase64 && settings.logoBase64.startsWith('data:image')) {
       try {
-        doc.addImage(settings.logoBase64, 'PNG', margin, y - 4, 18, 18);
+        const format = detectPdfImageFormat(settings.logoBase64);
+        const props = doc.getImageProperties(settings.logoBase64);
+        const maxW = 28;
+        const maxH = 18;
+        const ratio =
+          props.width > 0 && props.height > 0
+            ? Math.min(maxW / props.width, maxH / props.height)
+            : 1;
+        const drawW = props.width > 0 ? props.width * ratio : 18;
+        const drawH = props.height > 0 ? props.height * ratio : 18;
+        doc.addImage(settings.logoBase64, format, margin, y - 4, drawW, drawH);
+        logoOffsetMm = drawW + 4;
       } catch {
-        // Continuar sin logo si formato inválido
+        logoOffsetMm = 0;
       }
     }
 
-    const textStartX = settings.logoBase64 ? margin + 22 : margin;
+    const textStartX = margin + logoOffsetMm;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
     doc.setTextColor(26, 26, 26);
@@ -139,10 +179,11 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       doc.text(specLines, margin + 4, y);
       y += specLines.length * 3.8 + 1;
 
-      if (res.scales.length > 1) {
+      const positiveScales = res.scales.filter((sc) => sc.quantity > 0);
+      if (positiveScales.length > 1) {
         const altText =
           'Escalas alternativas: ' +
-          res.scales
+          positiveScales
             .map((sc) => `${sc.quantity} u.: ${formatARS(sc.subtotalPrice)} (${formatARS(sc.unitPrice)} c/u)`)
             .join('  |  ');
         const altLines = doc.splitTextToSize(altText, pageW - margin * 2 - 10);
@@ -222,7 +263,38 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
           <h2 id="pdf-modal-title" className="text-sm font-semibold text-[#1A1A1A] dark:text-[#F3F3F3]">
             Vista Previa Presupuesto Editorial — {quote.number}
           </h2>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onSaveSettings && (
+              <>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                  onChange={handleQuickLogoUpload}
+                  className="hidden"
+                  aria-label="Cargar logotipo JPG o PNG para el presupuesto"
+                />
+                <button
+                  type="button"
+                  onClick={() => logoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1A1A1A] hover:bg-[#F3F3F3] dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-[#F3F3F3] dark:hover:bg-[#353535] cursor-pointer"
+                >
+                  <ImagePlus className="h-3.5 w-3.5 text-[#0067C0] dark:text-[#4CC2FF]" />
+                  {settings.logoBase64 ? 'Cambiar logo' : 'Cargar logo JPG/PNG'}
+                </button>
+                {settings.logoBase64 && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveLogo}
+                    title="Quitar logotipo"
+                    aria-label="Quitar logotipo"
+                    className="inline-flex items-center gap-1 rounded-[4px] border border-[#CCCCCC] bg-white px-2 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-red-400 dark:hover:bg-red-950/30 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </>
+            )}
             <button
               type="button"
               onClick={() => window.print()}
@@ -249,6 +321,11 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
             </button>
           </div>
         </div>
+        {logoError && (
+          <div className="no-print border-b border-red-200 bg-red-50 px-5 py-1.5 text-xs text-red-700 dark:border-red-900/40 dark:bg-red-950/40 dark:text-red-300">
+            {logoError}
+          </div>
+        )}
 
         {/* Hoja A4 editorial limpia (sin costos internos ni márgenes) */}
         <div className="flex-1 overflow-y-auto bg-[#EBEBEB] p-6 dark:bg-[#1A1A1A]">
@@ -259,7 +336,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                   <img
                     src={settings.logoBase64}
                     alt={settings.studioName}
-                    className="h-14 w-14 rounded-[4px] object-contain"
+                    className="h-14 max-w-[140px] w-auto rounded-[4px] object-contain"
                     referrerPolicy="no-referrer"
                   />
                 )}
@@ -327,10 +404,11 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                         <div className="mt-0.5 text-[11px] text-[#5C5C5C]">
                           {res.technicalSummary}
                         </div>
-                        {res.scales.length > 1 && (
+                        {res.scales.filter((sc) => sc.quantity > 0).length > 1 && (
                           <div className="mt-1.5 font-mono text-[11px] text-[#0067C0]">
                             Opciones de escala:{' '}
                             {res.scales
+                              .filter((sc) => sc.quantity > 0)
                               .map(
                                 (sc) =>
                                   `${sc.quantity} u.: ${formatARS(sc.subtotalPrice)} (${formatARS(

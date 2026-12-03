@@ -1,6 +1,7 @@
 export type ProfileType = 'consumidor_final' | 'gremio';
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type QuoteStatus = 'borrador' | 'enviado' | 'aprobado' | 'rechazado' | 'vencido';
+export type MetricUnit = 'mm' | 'cm' | 'm';
 
 export type DesignCategory =
   | 'Identidad Visual'
@@ -167,6 +168,8 @@ export interface LaserQuoteItem {
   id: string;
   kind: 'laser';
   title: string;
+  isFullPage?: boolean;
+  dimensionUnit?: MetricUnit;
   paperId: string;
   paperName: string;
   sheetPreset: SheetPresetId;
@@ -195,6 +198,7 @@ export interface PlotterQuoteItem {
   id: string;
   kind: 'plotter';
   title: string;
+  dimensionUnit?: MetricUnit;
   rollId: string;
   rollName: string;
   calculationMode: 'metro_lineal' | 'elementos';
@@ -262,6 +266,7 @@ export interface Quote {
   projectTitle: string;
   deliveryTimeframe: string;
   depositPercent: number;
+  metricUnit?: MetricUnit;
   items: QuoteItem[];
   notes?: string;
 }

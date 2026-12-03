@@ -5,6 +5,15 @@ import { calculatePlotterLayout } from './plotterEngine';
 import { computeItemPricing, computeQuoteTotals, roundCommercial } from './pricingEngine';
 import { formatARS, generateQuoteNumber, generateWhatsAppMessage } from './formatters';
 import {
+  cmToUnit,
+  formatMetricPair,
+  getMetricStep,
+  mmToUnit,
+  unitToCm,
+  unitToMm,
+} from './metricUnits';
+import { detectPdfImageFormat, isValidLogoFile } from './logoHelper';
+import {
   LaserFinishing,
   PaperSubstrate,
   Quote,
@@ -352,3 +361,236 @@ test('formatters genera ARS, número de presupuesto y texto WhatsApp sin errores
   assert.ok(wa.includes('PRES-2026-0001'));
   assert.ok(wa.includes('ESTUDIO.AUSTRAL.MP'));
 });
+
+test('impositionEngine y pricingEngine soportan página completa y valores iniciales en 0', () => {
+  const fullImp = calculateImposition({
+    sheetWidthMm: 320,
+    sheetHeightMm: 450,
+    pieceWidthMm: 0,
+    pieceHeightMm: 0,
+    marginTopMm: 10,
+    marginBottomMm: 10,
+    marginLeftMm: 10,
+    marginRightMm: 10,
+    gapMm: 5,
+    allowRotation: false,
+    quantity: 40,
+    extraSpoilageSheets: 2,
+    fullPage: true,
+  });
+
+  assert.equal(fullImp.fitsOnSheet, true);
+  assert.equal(fullImp.isFullPage, true);
+  assert.equal(fullImp.piecesPerSheet, 1);
+  assert.equal(fullImp.utilizationPercent, 100);
+  assert.equal(fullImp.sheetsRequired, 40);
+  assert.equal(fullImp.totalSheetsWithSpoilage, 42);
+
+  const zeroImp = calculateImposition({
+    sheetWidthMm: 320,
+    sheetHeightMm: 450,
+    pieceWidthMm: 0,
+    pieceHeightMm: 0,
+    marginTopMm: 0,
+    marginBottomMm: 0,
+    marginLeftMm: 0,
+    marginRightMm: 0,
+    gapMm: 0,
+    allowRotation: true,
+    quantity: 0,
+    extraSpoilageSheets: 0,
+    fullPage: false,
+  });
+
+  assert.equal(zeroImp.fitsOnSheet, false);
+  assert.equal(zeroImp.needsInput, true);
+  assert.equal(zeroImp.totalSheetsWithSpoilage, 0);
+
+  const fullPagePricing = computeItemPricing(
+    {
+      id: 'fp-1',
+      kind: 'laser',
+      title: 'Afiches A3 Página Completa',
+      isFullPage: true,
+      paperId: 'p1',
+      paperName: 'Ilustración Mate 300g',
+      sheetPreset: 'A3',
+      sheetWidthMm: 297,
+      sheetHeightMm: 420,
+      pieceWidthMm: 0,
+      pieceHeightMm: 0,
+      marginTopMm: 0,
+      marginBottomMm: 0,
+      marginLeftMm: 0,
+      marginRightMm: 0,
+      gapMm: 0,
+      allowRotation: true,
+      extraSpoilageSheets: 0,
+      colorMode: '4/0',
+      quantities: [50, 0, 0],
+      selectedScaleIndex: 0,
+      includePrepressFee: false,
+      prepressPrice: 0,
+      prepressCost: 0,
+      selectedFinishingIds: [],
+    },
+    'consumidor_final',
+    mockSettings,
+    mockPapers,
+    mockFinishings,
+    mockRolls
+  );
+
+  assert.equal(fullPagePricing.activeScale.quantity, 50);
+  assert.equal(fullPagePricing.activeScale.piecesPerSheet, 1);
+  assert.equal(fullPagePricing.activeScale.sheetsTotal, 50);
+  assert.ok(fullPagePricing.activeScale.subtotalPrice > 0);
+  assert.ok(fullPagePricing.technicalSummary.includes('Página completa (A3)'));
+  assert.equal(fullPagePricing.scales[1].subtotalPrice, 0);
+
+  const zeroLaserPricing = computeItemPricing(
+    {
+      id: 'zl-1',
+      kind: 'laser',
+      title: 'Impresión Láser',
+      isFullPage: false,
+      paperId: 'p1',
+      paperName: 'Ilustración Mate 300g',
+      sheetPreset: 'SRA3',
+      sheetWidthMm: 320,
+      sheetHeightMm: 450,
+      pieceWidthMm: 0,
+      pieceHeightMm: 0,
+      marginTopMm: 0,
+      marginBottomMm: 0,
+      marginLeftMm: 0,
+      marginRightMm: 0,
+      gapMm: 0,
+      allowRotation: true,
+      extraSpoilageSheets: 0,
+      colorMode: '4/0',
+      quantities: [0, 0, 0],
+      selectedScaleIndex: 0,
+      includePrepressFee: false,
+      prepressPrice: 0,
+      prepressCost: 0,
+      selectedFinishingIds: [],
+    },
+    'consumidor_final',
+    mockSettings,
+    mockPapers,
+    mockFinishings,
+    mockRolls
+  );
+
+  assert.equal(zeroLaserPricing.activeScale.subtotalPrice, 0);
+  assert.equal(zeroLaserPricing.activeScale.costTotal, 0);
+
+  const zeroPlotterPricing = computeItemPricing(
+    {
+      id: 'zp-1',
+      kind: 'plotter',
+      title: 'Plotter de Corte',
+      rollId: 'r1',
+      rollName: 'Vinilo Calandrado Mate 61cm',
+      calculationMode: 'metro_lineal',
+      linearLengthCm: 0,
+      pieceWidthMm: 0,
+      pieceHeightMm: 0,
+      gapMm: 0,
+      allowRotation: true,
+      quantities: [0, 0, 0],
+      selectedScaleIndex: 0,
+      includeWeeding: false,
+      weedingMode: 'dificultad',
+      weedingDifficulty: 'baja',
+      weedingMinutes: 0,
+      includeTransfer: false,
+      includeInstallation: false,
+      installationPrice: 0,
+      installationCost: 0,
+    },
+    'consumidor_final',
+    mockSettings,
+    mockPapers,
+    mockFinishings,
+    mockRolls
+  );
+
+  assert.equal(zeroPlotterPricing.activeScale.subtotalPrice, 0);
+});
+
+test('metricUnits convierte entre mm, cm y m y formatea resúmenes correctamente', () => {
+  assert.equal(mmToUnit(320, 'mm'), 320);
+  assert.equal(mmToUnit(320, 'cm'), 32);
+  assert.equal(mmToUnit(320, 'm'), 0.32);
+
+  assert.equal(unitToMm(9.5, 'cm'), 95);
+  assert.equal(unitToMm(0.45, 'm'), 450);
+  assert.equal(unitToMm(50, 'mm'), 50);
+
+  assert.equal(cmToUnit(120, 'm'), 1.2);
+  assert.equal(cmToUnit(120, 'cm'), 120);
+  assert.equal(cmToUnit(120, 'mm'), 1200);
+
+  assert.equal(unitToCm(1.5, 'm'), 150);
+  assert.equal(unitToCm(500, 'mm'), 50);
+
+  assert.equal(formatMetricPair(90, 50, 'cm'), '9×5 cm');
+  assert.equal(formatMetricPair(320, 450, 'm'), '0.32×0.45 m');
+  assert.equal(getMetricStep('m'), 0.01);
+  assert.equal(getMetricStep('cm'), 0.1);
+  assert.equal(getMetricStep('mm'), 1);
+
+  const cmLaser = computeItemPricing(
+    {
+      id: 'cm-1',
+      kind: 'laser',
+      title: 'Tarjetas en cm',
+      isFullPage: false,
+      dimensionUnit: 'cm',
+      paperId: 'p1',
+      paperName: 'Ilustración Mate 300g',
+      sheetPreset: 'SRA3',
+      sheetWidthMm: 320,
+      sheetHeightMm: 450,
+      pieceWidthMm: 90,
+      pieceHeightMm: 50,
+      marginTopMm: 5,
+      marginBottomMm: 5,
+      marginLeftMm: 5,
+      marginRightMm: 5,
+      gapMm: 3,
+      allowRotation: true,
+      extraSpoilageSheets: 0,
+      colorMode: '4/0',
+      quantities: [100, 0, 0],
+      selectedScaleIndex: 0,
+      includePrepressFee: false,
+      prepressPrice: 0,
+      prepressCost: 0,
+      selectedFinishingIds: [],
+    },
+    'consumidor_final',
+    mockSettings,
+    mockPapers,
+    mockFinishings,
+    mockRolls
+  );
+
+  assert.ok(cmLaser.technicalSummary.includes('9×5 cm'));
+  assert.ok(cmLaser.workshopSummary.includes('32×45 cm'));
+});
+
+test('logoHelper valida archivos JPG/PNG y detecta formato PDF correctamente', () => {
+  assert.equal(isValidLogoFile({ type: 'image/jpeg', name: 'logo.jpg' }), true);
+  assert.equal(isValidLogoFile({ type: 'image/png', name: 'logo.png' }), true);
+  assert.equal(isValidLogoFile({ type: '', name: 'MARCA.JPEG' }), true);
+  assert.equal(isValidLogoFile({ type: 'image/svg+xml', name: 'logo.svg' }), false);
+  assert.equal(isValidLogoFile({ type: 'application/pdf', name: 'archivo.pdf' }), false);
+
+  assert.equal(detectPdfImageFormat('data:image/jpeg;base64,/9j/4AAQ'), 'JPEG');
+  assert.equal(detectPdfImageFormat('data:image/jpg;base64,/9j/4AAQ'), 'JPEG');
+  assert.equal(detectPdfImageFormat('data:image/png;base64,iVBORw0KGgo'), 'PNG');
+});
+

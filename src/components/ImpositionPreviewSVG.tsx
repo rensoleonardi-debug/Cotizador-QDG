@@ -1,14 +1,18 @@
 import React from 'react';
 import { ImpositionResult } from '../engines/impositionEngine';
+import { formatMetricPair, formatMetricValue, mmToUnit } from '../engines/metricUnits';
+import { MetricUnit } from '../types/domain';
 
 interface ImpositionPreviewSVGProps {
   imposition: ImpositionResult;
+  unit?: MetricUnit;
   compact?: boolean;
   forceLight?: boolean;
 }
 
 export const ImpositionPreviewSVG: React.FC<ImpositionPreviewSVGProps> = ({
   imposition,
+  unit = 'mm',
   compact = false,
   forceLight = false,
 }) => {
@@ -44,7 +48,13 @@ export const ImpositionPreviewSVG: React.FC<ImpositionPreviewSVGProps> = ({
         } ${compact ? 'max-h-[210px]' : 'max-h-[280px]'}`}
       >
         {!imposition.fitsOnSheet ? (
-          <div className="py-8 text-center text-xs text-red-600 dark:text-red-400">
+          <div
+            className={`py-8 text-center text-xs ${
+              imposition.needsInput
+                ? 'text-[#5C5C5C] dark:text-[#B0B0B0]'
+                : 'text-red-600 dark:text-red-400'
+            }`}
+          >
             {imposition.error ?? 'La pieza no entra en el pliego seleccionado.'}
           </div>
         ) : (
@@ -128,7 +138,7 @@ export const ImpositionPreviewSVG: React.FC<ImpositionPreviewSVGProps> = ({
               fill="#64748B"
               fontFamily="JetBrains Mono, monospace"
             >
-              {sheetWidthMm} mm
+              {formatMetricValue(sheetWidthMm, unit)}
             </text>
             <text
               x={pad - 5}
@@ -139,7 +149,7 @@ export const ImpositionPreviewSVG: React.FC<ImpositionPreviewSVGProps> = ({
               fontFamily="JetBrains Mono, monospace"
               transform={`rotate(-90 ${pad - 5} ${pad + sheetHeightMm / 2})`}
             >
-              {sheetHeightMm} mm
+              {formatMetricValue(sheetHeightMm, unit)}
             </text>
           </svg>
         )}
@@ -147,17 +157,29 @@ export const ImpositionPreviewSVG: React.FC<ImpositionPreviewSVGProps> = ({
 
       {imposition.fitsOnSheet && (
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">
-          <span>Pinza sup/inf: {margins.top}/{margins.bottom} mm</span>
-          <span aria-hidden="true">·</span>
-          <span>Pinza izq/der: {margins.left}/{margins.right} mm</span>
-          <span aria-hidden="true">·</span>
-          <span>Calle: {imposition.gapMm} mm</span>
-          {imposition.remnantCount > 0 && (
+          {imposition.isFullPage ? (
+            <span>
+              Formato completo del pliego ({formatMetricPair(sheetWidthMm, sheetHeightMm, unit)}) · Sin configuración manual de márgenes
+            </span>
+          ) : (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="text-teal-700 dark:text-teal-400">
-                Principal: {imposition.mainCount} + Franja rotada: {imposition.remnantCount}
+              <span>
+                Pinza sup/inf: {mmToUnit(margins.top, unit)}/{mmToUnit(margins.bottom, unit)} {unit}
               </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Pinza izq/der: {mmToUnit(margins.left, unit)}/{mmToUnit(margins.right, unit)} {unit}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>Calle: {formatMetricValue(imposition.gapMm, unit)}</span>
+              {imposition.remnantCount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-teal-700 dark:text-teal-400">
+                    Principal: {imposition.mainCount} + Franja rotada: {imposition.remnantCount}
+                  </span>
+                </>
+              )}
             </>
           )}
         </div>

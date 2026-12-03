@@ -55,8 +55,10 @@ export function generateWhatsAppMessage(
     if (!res) return;
     lines.push(`${idx + 1}. *${item.title}*`);
     lines.push(`   _${res.technicalSummary}_`);
-    if (res.scales.length > 1 && item.kind !== 'diseno') {
+    const positiveScales = res.scales.filter((sc) => sc.quantity > 0);
+    if (positiveScales.length > 1 && item.kind !== 'diseno') {
       res.scales.forEach((sc, sIdx) => {
+        if (sc.quantity <= 0) return;
         const mark = sIdx === item.selectedScaleIndex ? '✓ ' : '• ';
         lines.push(
           `   ${mark}${sc.quantity} u.: *${formatARS(sc.subtotalPrice)}* (${formatARS(sc.unitPrice)} c/u)`

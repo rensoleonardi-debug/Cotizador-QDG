@@ -463,6 +463,16 @@ export default function App() {
 
           {!sidebarCollapsed && (
             <div className="mt-auto border-t border-[#E2E2E2] pt-3 px-2 text-[11px] text-[#5C5C5C] dark:border-[#3B3B3B] dark:text-[#B0B0B0]">
+              {settings.logoBase64 && (
+                <div className="mb-2">
+                  <img
+                    src={settings.logoBase64}
+                    alt={settings.studioName}
+                    className="h-9 max-w-[140px] w-auto rounded-[4px] border border-[#E2E2E2] bg-white p-0.5 object-contain dark:border-[#3B3B3B]"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              )}
               <div className="truncate font-medium text-[#1A1A1A] dark:text-[#F3F3F3]">
                 {settings.studioName}
               </div>
@@ -491,6 +501,7 @@ export default function App() {
                   finishings={finishings}
                   rolls={rolls}
                   clients={clients}
+                  onSaveSettings={handleSaveSettings}
                 />
               )}
               {section === 'historial' && (
@@ -504,6 +515,7 @@ export default function App() {
                   onCloneQuote={handleCloneQuote}
                   onUpdateStatus={handleUpdateQuoteStatus}
                   onDeleteQuote={handleDeleteQuote}
+                  onSaveSettings={handleSaveSettings}
                 />
               )}
               {section === 'tarifarios' && (

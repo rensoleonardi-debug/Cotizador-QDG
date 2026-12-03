@@ -6,16 +6,19 @@ import {
   SHEET_PRESETS,
 } from '../engines/impositionEngine';
 import { formatARS } from '../engines/formatters';
+import { formatMetricPair } from '../engines/metricUnits';
 import {
   ColorMode,
   ComputedItemResult,
   LaserFinishing,
   LaserQuoteItem,
+  MetricUnit,
   PaperSubstrate,
   SheetPresetId,
   StudioSettings,
 } from '../types/domain';
 import { ImpositionPreviewSVG } from './ImpositionPreviewSVG';
+import { MetricInput } from './MetricInput';
 
 interface LaserItemEditorProps {
   item: LaserQuoteItem;
@@ -44,7 +47,9 @@ export const LaserItemEditor: React.FC<LaserItemEditorProps> = ({
   onChange,
   onRemove,
 }) => {
-  const activeQty = item.quantities[item.selectedScaleIndex] ?? item.quantities[0] ?? 100;
+  const isFullPage = Boolean(item.isFullPage);
+  const unit: MetricUnit = item.dimensionUnit ?? 'mm';
+  const activeQty = item.quantities[item.selectedScaleIndex] ?? item.quantities[0] ?? 0;
 
   const imposition = calculateImposition({
     sheetWidthMm: item.sheetWidthMm,
@@ -59,6 +64,7 @@ export const LaserItemEditor: React.FC<LaserItemEditorProps> = ({
     allowRotation: item.allowRotation,
     quantity: activeQty,
     extraSpoilageSheets: item.extraSpoilageSheets,
+    fullPage: isFullPage,
   });
 
   const clicks = calculateLaserClicks(
@@ -97,7 +103,10 @@ export const LaserItemEditor: React.FC<LaserItemEditorProps> = ({
     const next = [...item.quantities];
     const parsed = Math.max(0, Math.round(Number(raw) || 0));
     next[idx] = parsed;
-    onChange({ ...item, quantities: next });
+    const currentActiveQty = next[item.selectedScaleIndex] ?? 0;
+    const nextSelectedScale =
+      parsed > 0 && currentActiveQty <= 0 ? idx : item.selectedScaleIndex;
+    onChange({ ...item, quantities: next, selectedScaleIndex: nextSelectedScale });
   };
 
   const toggleFinishing = (finId: string) => {
@@ -120,7 +129,11 @@ export const LaserItemEditor: React.FC<LaserItemEditorProps> = ({
             <span>{item.paperName}</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">
-              {item.pieceWidthMm}×{item.pieceHeightMm} mm
+              {isFullPage
+                ? `Página completa (${formatMetricPair(item.sheetWidthMm, item.sheetHeightMm, unit)})`
+                : item.pieceWidthMm > 0 && item.pieceHeightMm > 0
+                ? formatMetricPair(item.pieceWidthMm, item.pieceHeightMm, unit)
+                : 'Sin medida'}
             </span>
           </div>
           <input
@@ -195,6 +208,68 @@ export const LaserItemEditor: React.FC<LaserItemEditorProps> = ({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+            <div className="sm:col-span-7">
+              <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
+                Modo de armado en pliego
+              </label>
+              <div
+                role="group"
+                aria-label="Modo de armado en pliego"
+                className="grid grid-cols-2 gap-1 rounded-[4px] border border-[#E2E2E2] bg-[#F3F3F3] p-0.5 dark:border-[#3B3B3B] dark:bg-[#202020]"
+              >
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...item, isFullPage: false })}
+                  className={`rounded-[3px] px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    !isFullPage
+                      ? 'bg-white text-[#1A1A1A] shadow-xs dark:bg-[#2B2B2B] dark:text-[#F3F3F3]'
+                      : 'text-[#5C5C5C] dark:text-[#B0B0B0]'
+                  }`}
+                >
+                  Por piezas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...item, isFullPage: true })}
+                  className={`rounded-[3px] px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    isFullPage
+                      ? 'bg-white text-[#1A1A1A] shadow-xs dark:bg-[#2B2B2B] dark:text-[#F3F3F3]'
+                      : 'text-[#5C5C5C] dark:text-[#B0B0B0]'
+                  }`}
+                >
+                  Página completa
+                </button>
+              </div>
+            </div>
+
+            <div className="sm:col-span-5">
+              <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
+                Unidad métrica
+              </label>
+              <div
+                role="group"
+                aria-label="Unidad métrica de impresión láser"
+                className="grid grid-cols-3 gap-0.5 rounded-[4px] border border-[#E2E2E2] bg-[#F3F3F3] p-0.5 dark:border-[#3B3B3B] dark:bg-[#202020]"
+              >
+                {(['mm', 'cm', 'm'] as MetricUnit[]).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => onChange({ ...item, dimensionUnit: u })}
+                    className={`rounded-[3px] px-1.5 py-1 font-mono text-xs font-medium transition-colors cursor-pointer ${
+                      unit === u
+                        ? 'bg-white text-[#0067C0] shadow-xs dark:bg-[#2B2B2B] dark:text-[#4CC2FF]'
+                        : 'text-[#5C5C5C] dark:text-[#B0B0B0]'
+                    }`}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
@@ -216,188 +291,217 @@ export const LaserItemEditor: React.FC<LaserItemEditorProps> = ({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Ancho pliego (mm)
+                Ancho pliego ({unit})
               </label>
-              <input
-                type="number"
-                min={50}
-                aria-label="Ancho del pliego en milímetros"
-                value={item.sheetWidthMm}
-                onChange={(e) =>
+              <MetricInput
+                canonicalValue={item.sheetWidthMm}
+                unit={unit}
+                minCanonical={10}
+                ariaLabel={`Ancho del pliego en ${unit}`}
+                onChangeCanonical={(nextMm) =>
                   onChange({
                     ...item,
                     sheetPreset: 'CUSTOM',
-                    sheetWidthMm: Math.max(50, Number(e.target.value) || 50),
+                    sheetWidthMm: Math.max(10, nextMm),
                   })
                 }
-                className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Alto pliego (mm)
+                Alto pliego ({unit})
               </label>
-              <input
-                type="number"
-                min={50}
-                aria-label="Alto del pliego en milímetros"
-                value={item.sheetHeightMm}
-                onChange={(e) =>
+              <MetricInput
+                canonicalValue={item.sheetHeightMm}
+                unit={unit}
+                minCanonical={10}
+                ariaLabel={`Alto del pliego en ${unit}`}
+                onChangeCanonical={(nextMm) =>
                   onChange({
                     ...item,
                     sheetPreset: 'CUSTOM',
-                    sheetHeightMm: Math.max(50, Number(e.target.value) || 50),
+                    sheetHeightMm: Math.max(10, nextMm),
                   })
                 }
-                className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-2">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Pieza An. (mm)
-              </label>
-              <input
-                type="number"
-                min={5}
-                aria-label="Ancho de la pieza en milímetros"
-                value={item.pieceWidthMm}
-                onChange={(e) =>
-                  onChange({ ...item, pieceWidthMm: Math.max(5, Number(e.target.value) || 5) })
-                }
-                className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
-              />
+          {isFullPage ? (
+            <div className="space-y-2 rounded-[4px] border border-[#0067C0]/30 bg-[#0067C0]/5 p-2.5 text-xs dark:border-[#4CC2FF]/30 dark:bg-[#4CC2FF]/10">
+              <p className="text-[#1A1A1A] dark:text-[#F3F3F3]">
+                Modo <strong>Página completa</strong> activo: 1 unidad ocupa el pliego entero (
+                <span className="font-mono">
+                  {formatMetricPair(item.sheetWidthMm, item.sheetHeightMm, unit)}
+                </span>
+                ), sin configurar medidas ni márgenes manuales.
+              </p>
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
+                  Demasía (+pliegos):
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  aria-label="Pliegos extra de demasía y calibración"
+                  value={item.extraSpoilageSheets}
+                  onChange={(e) =>
+                    onChange({
+                      ...item,
+                      extraSpoilageSheets: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                    })
+                  }
+                  className="fluent-input w-20 px-2 py-1 font-mono text-xs tabular-nums"
+                />
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Pieza Al. (mm)
-              </label>
-              <input
-                type="number"
-                min={5}
-                aria-label="Alto de la pieza en milímetros"
-                value={item.pieceHeightMm}
-                onChange={(e) =>
-                  onChange({ ...item, pieceHeightMm: Math.max(5, Number(e.target.value) || 5) })
-                }
-                className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Calle (mm)
-              </label>
-              <input
-                type="number"
-                min={0}
-                step={0.5}
-                aria-label="Separación entre piezas en milímetros"
-                value={item.gapMm}
-                onChange={(e) =>
-                  onChange({ ...item, gapMm: Math.max(0, Number(e.target.value) || 0) })
-                }
-                className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Demasía (+pl.)
-              </label>
-              <input
-                type="number"
-                min={0}
-                aria-label="Pliegos extra de demasía y calibración"
-                value={item.extraSpoilageSheets}
-                onChange={(e) =>
-                  onChange({
-                    ...item,
-                    extraSpoilageSheets: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                  })
-                }
-                className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
-              />
-            </div>
-          </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-4 items-end gap-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-[#5C5C5C] dark:text-[#B0B0B0] whitespace-nowrap">
+                    Pieza An. ({unit})
+                  </label>
+                  <MetricInput
+                    canonicalValue={item.pieceWidthMm}
+                    unit={unit}
+                    minCanonical={0}
+                    ariaLabel={`Ancho de la pieza en ${unit}`}
+                    onChangeCanonical={(nextMm) =>
+                      onChange({ ...item, pieceWidthMm: Math.max(0, nextMm) })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-[#5C5C5C] dark:text-[#B0B0B0] whitespace-nowrap">
+                    Pieza Al. ({unit})
+                  </label>
+                  <MetricInput
+                    canonicalValue={item.pieceHeightMm}
+                    unit={unit}
+                    minCanonical={0}
+                    ariaLabel={`Alto de la pieza en ${unit}`}
+                    onChangeCanonical={(nextMm) =>
+                      onChange({ ...item, pieceHeightMm: Math.max(0, nextMm) })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-[#5C5C5C] dark:text-[#B0B0B0] whitespace-nowrap">
+                    Calle ({unit})
+                  </label>
+                  <MetricInput
+                    canonicalValue={item.gapMm}
+                    unit={unit}
+                    minCanonical={0}
+                    fineStep
+                    ariaLabel={`Separación entre piezas en ${unit}`}
+                    onChangeCanonical={(nextMm) => onChange({ ...item, gapMm: Math.max(0, nextMm) })}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-[#5C5C5C] dark:text-[#B0B0B0] whitespace-nowrap">
+                    Demasía (+pl.)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label="Pliegos extra de demasía y calibración"
+                    value={item.extraSpoilageSheets}
+                    onChange={(e) =>
+                      onChange({
+                        ...item,
+                        extraSpoilageSheets: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                      })
+                    }
+                    className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
+                  />
+                </div>
+              </div>
 
-          <div className="grid grid-cols-4 gap-2">
-            <div>
-              <label className="mb-1 block text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Pinza Sup.
-              </label>
-              <input
-                type="number"
-                min={0}
-                aria-label="Margen superior no imprimible en mm"
-                value={item.marginTopMm}
-                onChange={(e) =>
-                  onChange({ ...item, marginTopMm: Math.max(0, Number(e.target.value) || 0) })
-                }
-                className="fluent-input w-full px-2 py-1 font-mono text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Pinza Inf.
-              </label>
-              <input
-                type="number"
-                min={0}
-                aria-label="Margen inferior no imprimible en mm"
-                value={item.marginBottomMm}
-                onChange={(e) =>
-                  onChange({ ...item, marginBottomMm: Math.max(0, Number(e.target.value) || 0) })
-                }
-                className="fluent-input w-full px-2 py-1 font-mono text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Pinza Izq.
-              </label>
-              <input
-                type="number"
-                min={0}
-                aria-label="Margen izquierdo no imprimible en mm"
-                value={item.marginLeftMm}
-                onChange={(e) =>
-                  onChange({ ...item, marginLeftMm: Math.max(0, Number(e.target.value) || 0) })
-                }
-                className="fluent-input w-full px-2 py-1 font-mono text-xs tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Pinza Der.
-              </label>
-              <input
-                type="number"
-                min={0}
-                aria-label="Margen derecho no imprimible en mm"
-                value={item.marginRightMm}
-                onChange={(e) =>
-                  onChange({ ...item, marginRightMm: Math.max(0, Number(e.target.value) || 0) })
-                }
-                className="fluent-input w-full px-2 py-1 font-mono text-xs tabular-nums"
-              />
-            </div>
-          </div>
+              <div className="grid grid-cols-4 gap-2">
+                <div>
+                  <label className="mb-1 block text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">
+                    Pinza Sup. ({unit})
+                  </label>
+                  <MetricInput
+                    canonicalValue={item.marginTopMm}
+                    unit={unit}
+                    minCanonical={0}
+                    fineStep
+                    ariaLabel={`Margen superior no imprimible en ${unit}`}
+                    className="fluent-input w-full px-2 py-1 font-mono text-xs tabular-nums"
+                    onChangeCanonical={(nextMm) =>
+                      onChange({ ...item, marginTopMm: Math.max(0, nextMm) })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">
+                    Pinza Inf. ({unit})
+                  </label>
+                  <MetricInput
+                    canonicalValue={item.marginBottomMm}
+                    unit={unit}
+                    minCanonical={0}
+                    fineStep
+                    ariaLabel={`Margen inferior no imprimible en ${unit}`}
+                    className="fluent-input w-full px-2 py-1 font-mono text-xs tabular-nums"
+                    onChangeCanonical={(nextMm) =>
+                      onChange({ ...item, marginBottomMm: Math.max(0, nextMm) })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">
+                    Pinza Izq. ({unit})
+                  </label>
+                  <MetricInput
+                    canonicalValue={item.marginLeftMm}
+                    unit={unit}
+                    minCanonical={0}
+                    fineStep
+                    ariaLabel={`Margen izquierdo no imprimible en ${unit}`}
+                    className="fluent-input w-full px-2 py-1 font-mono text-xs tabular-nums"
+                    onChangeCanonical={(nextMm) =>
+                      onChange({ ...item, marginLeftMm: Math.max(0, nextMm) })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">
+                    Pinza Der. ({unit})
+                  </label>
+                  <MetricInput
+                    canonicalValue={item.marginRightMm}
+                    unit={unit}
+                    minCanonical={0}
+                    fineStep
+                    ariaLabel={`Margen derecho no imprimible en ${unit}`}
+                    className="fluent-input w-full px-2 py-1 font-mono text-xs tabular-nums"
+                    onChangeCanonical={(nextMm) =>
+                      onChange({ ...item, marginRightMm: Math.max(0, nextMm) })
+                    }
+                  />
+                </div>
+              </div>
 
-          <label className="flex items-center gap-2 text-xs text-[#1A1A1A] dark:text-[#F3F3F3] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={!item.allowRotation}
-              onChange={(e) => onChange({ ...item, allowRotation: !e.target.checked })}
-              className="h-3.5 w-3.5 rounded-[2px] accent-[#0067C0]"
-            />
-            <span>Bloquear rotación (respetar sentido de fibra del papel)</span>
-          </label>
+              <label className="flex items-center gap-2 text-xs text-[#1A1A1A] dark:text-[#F3F3F3] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={!item.allowRotation}
+                  onChange={(e) => onChange({ ...item, allowRotation: !e.target.checked })}
+                  className="h-3.5 w-3.5 rounded-[2px] accent-[#0067C0]"
+                />
+                <span>Bloquear rotación (respetar sentido de fibra del papel)</span>
+              </label>
+            </>
+          )}
         </div>
 
         {/* Diagrama SVG en vivo + Clics */}
         <div className="lg:col-span-4">
-          <ImpositionPreviewSVG imposition={imposition} />
+          <ImpositionPreviewSVG imposition={imposition} unit={unit} />
           <div className="mt-2 space-y-1 rounded-[4px] border border-[#E2E2E2] bg-[#F9F9F9] px-3 py-2 text-xs dark:border-[#3B3B3B] dark:bg-[#252525]">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[#5C5C5C] dark:text-[#B0B0B0]">Pliegos c/demasía:</span>
@@ -435,32 +539,34 @@ export const LaserItemEditor: React.FC<LaserItemEditorProps> = ({
                     : 'border-[#E2E2E2] bg-white dark:border-[#3B3B3B] dark:bg-[#252525]'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name={`scale-${item.id}`}
-                    checked={isActive}
-                    disabled={qVal <= 0}
-                    onChange={() => onChange({ ...item, selectedScaleIndex: idx })}
-                    aria-label={`Seleccionar escala ${idx + 1}`}
-                    className="accent-[#0067C0]"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder={`Escala ${idx + 1}`}
-                    aria-label={`Cantidad escala ${idx + 1}`}
-                    value={qVal || ''}
-                    onChange={(e) => handleQuantityChange(idx, e.target.value)}
-                    className="fluent-input w-20 px-2 py-1 font-mono text-xs tabular-nums"
-                  />
-                  <span className="text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">u.</span>
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="radio"
+                      name={`scale-${item.id}`}
+                      checked={isActive}
+                      disabled={qVal <= 0}
+                      onChange={() => onChange({ ...item, selectedScaleIndex: idx })}
+                      aria-label={`Seleccionar escala ${idx + 1}`}
+                      className="accent-[#0067C0]"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder={`Escala ${idx + 1}`}
+                      aria-label={`Cantidad escala ${idx + 1}`}
+                      value={qVal}
+                      onChange={(e) => handleQuantityChange(idx, e.target.value)}
+                      className="fluent-input w-16 px-1.5 py-1 font-mono text-xs tabular-nums"
+                    />
+                    <span className="text-[11px] text-[#5C5C5C] dark:text-[#B0B0B0]">u.</span>
+                  </div>
                   {scaleData && qVal > 0 && (
-                    <div className="ml-auto text-right">
-                      <div className="font-mono text-xs font-semibold tabular-nums">
+                    <div className="ml-auto text-right leading-tight">
+                      <div className="font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
                         {formatARS(scaleData.subtotalPrice)}
                       </div>
-                      <div className="font-mono text-[10px] tabular-nums text-[#5C5C5C] dark:text-[#B0B0B0]">
+                      <div className="font-mono text-[10px] tabular-nums whitespace-nowrap text-[#5C5C5C] dark:text-[#B0B0B0]">
                         {formatARS(scaleData.unitPrice)} c/u
                         {scaleData.volumeDiscountPct ? ` · -${scaleData.volumeDiscountPct}%` : ''}
                       </div>

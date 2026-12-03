@@ -27,6 +27,7 @@ export interface ImpositionInput {
   allowRotation: boolean;
   quantity: number;
   extraSpoilageSheets: number;
+  fullPage?: boolean;
 }
 
 export interface PlacedPiece {
@@ -54,6 +55,8 @@ export type ImpositionStrategy =
 
 export interface ImpositionResult {
   fitsOnSheet: boolean;
+  isFullPage?: boolean;
+  needsInput?: boolean;
   error?: string;
   sheetWidthMm: number;
   sheetHeightMm: number;
@@ -135,13 +138,50 @@ function buildGridPlacements(
 export function calculateImposition(input: ImpositionInput): ImpositionResult {
   const sheetW = Math.max(10, input.sheetWidthMm);
   const sheetH = Math.max(10, input.sheetHeightMm);
+  const qty = Math.max(0, Math.round(input.quantity));
+  const extra = Math.max(0, Math.round(input.extraSpoilageSheets));
+
+  if (input.fullPage) {
+    const sheetsRequired = qty;
+    const totalSheetsWithSpoilage = qty > 0 ? sheetsRequired + extra : 0;
+    return {
+      fitsOnSheet: true,
+      isFullPage: true,
+      sheetWidthMm: sheetW,
+      sheetHeightMm: sheetH,
+      printableWidthMm: sheetW,
+      printableHeightMm: sheetH,
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
+      gapMm: 0,
+      piecesPerSheet: 1,
+      mainCount: 1,
+      remnantCount: 0,
+      strategy: 'vertical',
+      strategyLabel: 'Página completa (1 u./pliego)',
+      placements: [
+        {
+          x: 0,
+          y: 0,
+          width: sheetW,
+          height: sheetH,
+          rotated: false,
+          zone: 'principal',
+        },
+      ],
+      guillotineCuts: [],
+      utilizationPercent: 100,
+      wastePercent: 0,
+      sheetsRequired,
+      extraSpoilageSheets: extra,
+      totalSheetsWithSpoilage,
+    };
+  }
+
   const mTop = Math.max(0, input.marginTopMm);
   const mBottom = Math.max(0, input.marginBottomMm);
   const mLeft = Math.max(0, input.marginLeftMm);
   const mRight = Math.max(0, input.marginRightMm);
   const gap = Math.max(0, input.gapMm);
-  const pW = Math.max(1, input.pieceWidthMm);
-  const pH = Math.max(1, input.pieceHeightMm);
 
   const printableW = sheetW - mLeft - mRight;
   const printableH = sheetH - mTop - mBottom;
@@ -164,9 +204,21 @@ export function calculateImposition(input: ImpositionInput): ImpositionResult {
     utilizationPercent: 0,
     wastePercent: 100,
     sheetsRequired: 0,
-    extraSpoilageSheets: Math.max(0, Math.round(input.extraSpoilageSheets)),
+    extraSpoilageSheets: extra,
     totalSheetsWithSpoilage: 0,
   };
+
+  if (input.pieceWidthMm <= 0 || input.pieceHeightMm <= 0) {
+    return {
+      ...baseEmpty,
+      needsInput: true,
+      strategyLabel: 'Esperando medidas',
+      error: 'Ingresá el ancho y alto de la pieza en mm, o activá Página completa.',
+    };
+  }
+
+  const pW = input.pieceWidthMm;
+  const pH = input.pieceHeightMm;
 
   if (printableW <= 0 || printableH <= 0) {
     return {
@@ -314,10 +366,8 @@ export function calculateImposition(input: ImpositionInput): ImpositionResult {
   });
 
   const best = candidates[0];
-  const qty = Math.max(1, Math.round(input.quantity));
-  const extra = Math.max(0, Math.round(input.extraSpoilageSheets));
-  const sheetsRequired = Math.ceil(qty / best.piecesPerSheet);
-  const totalSheetsWithSpoilage = sheetsRequired + extra;
+  const sheetsRequired = qty > 0 ? Math.ceil(qty / best.piecesPerSheet) : 0;
+  const totalSheetsWithSpoilage = qty > 0 ? sheetsRequired + extra : 0;
 
   const pieceArea = pW * pH;
   const totalSheetArea = sheetW * sheetH;

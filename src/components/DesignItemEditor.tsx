@@ -183,11 +183,13 @@ export const DesignItemEditor: React.FC<DesignItemEditorProps> = ({
             </label>
             <input
               type="number"
-              min={0.5}
+              min={0}
               step={0.5}
               aria-label="Horas estimadas de diseño"
               value={item.estimatedHours}
-              onChange={(e) => onChange({ ...item, estimatedHours: Number(e.target.value) || 0 })}
+              onChange={(e) =>
+                onChange({ ...item, estimatedHours: Math.max(0, Number(e.target.value) || 0) })
+              }
               className="fluent-input w-full px-2.5 py-1.5 font-mono text-xs tabular-nums"
             />
           </div>
@@ -215,11 +217,11 @@ export const DesignItemEditor: React.FC<DesignItemEditorProps> = ({
           </label>
           <input
             type="number"
-            min={1}
+            min={0}
             aria-label="Cantidad de propuestas incluidas"
             value={item.proposalsIncluded}
             onChange={(e) =>
-              onChange({ ...item, proposalsIncluded: Math.max(1, Number(e.target.value) || 1) })
+              onChange({ ...item, proposalsIncluded: Math.max(0, Number(e.target.value) || 0) })
             }
             className="fluent-input w-full px-2.5 py-1.5 font-mono text-xs tabular-nums"
           />
@@ -306,11 +308,13 @@ export const DesignItemEditor: React.FC<DesignItemEditorProps> = ({
             Horas internas est.:{' '}
             <input
               type="number"
-              min={0.5}
+              min={0}
               step={0.5}
               aria-label="Horas internas estimadas para costo real"
               value={item.estimatedHours}
-              onChange={(e) => onChange({ ...item, estimatedHours: Number(e.target.value) || 0 })}
+              onChange={(e) =>
+                onChange({ ...item, estimatedHours: Math.max(0, Number(e.target.value) || 0) })
+              }
               className="fluent-input ml-1 w-14 px-1.5 py-0.5 text-center font-mono text-[11px] tabular-nums"
             />{' '}
             hs

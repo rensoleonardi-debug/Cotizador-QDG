@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Check, Download, Save, Upload } from 'lucide-react';
+import { Check, Download, ImagePlus, Save, Trash2, Upload } from 'lucide-react';
 import { exportFullBackup, importFullBackup } from '../db/database';
+import { readLogoImageFile } from '../engines/logoHelper';
 import { BackupPayload, StudioSettings } from '../types/domain';
 
 interface SettingsViewProps {
@@ -17,7 +18,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [draft, setDraft] = useState<StudioSettings>(settings);
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,16 +29,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setTimeout(() => setSavedToast(null), 2500);
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setDraft((prev) => ({ ...prev, logoBase64: reader.result as string }));
-      }
-    };
-    reader.readAsDataURL(file);
+    setLogoError(null);
+    try {
+      const dataUrl = await readLogoImageFile(file);
+      setDraft((prev) => ({ ...prev, logoBase64: dataUrl }));
+    } catch (err) {
+      setLogoError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cargar la imagen. Usá un archivo JPG o PNG.'
+      );
+    } finally {
+      if (logoInputRef.current) logoInputRef.current.value = '';
+    }
   };
 
   const handleExportJson = async () => {
@@ -246,33 +255,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-              Logotipo del estudio (base64 para PDF)
+              Logotipo del estudio (JPG o PNG)
             </label>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               {draft.logoBase64 && (
                 <img
                   src={draft.logoBase64}
                   alt="Logo del estudio"
-                  className="h-10 w-10 rounded-[4px] border border-[#E2E2E2] object-contain bg-white"
+                  className="h-11 max-w-[120px] w-auto rounded-[4px] border border-[#E2E2E2] bg-white p-1 object-contain"
                   referrerPolicy="no-referrer"
                 />
               )}
               <input
+                ref={logoInputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                 onChange={handleLogoUpload}
-                className="text-xs file:mr-2 file:rounded-[4px] file:border file:border-[#CCCCCC] file:bg-white file:px-2.5 file:py-1 file:text-xs dark:file:border-[#505050] dark:file:bg-[#2B2B2B] dark:file:text-[#F3F3F3]"
+                className="hidden"
+                aria-label="Cargar logotipo en JPG o PNG"
               />
+              <button
+                type="button"
+                onClick={() => logoInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:bg-[#F3F3F3] dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-[#F3F3F3] dark:hover:bg-[#353535] cursor-pointer"
+              >
+                <ImagePlus className="h-3.5 w-3.5 text-[#0067C0] dark:text-[#4CC2FF]" />
+                {draft.logoBase64 ? 'Cambiar logo (JPG/PNG)' : 'Cargar logo (JPG / PNG)'}
+              </button>
               {draft.logoBase64 && (
                 <button
                   type="button"
-                  onClick={() => setDraft({ ...draft, logoBase64: '' })}
-                  className="text-xs text-red-600 hover:underline cursor-pointer"
+                  onClick={() => {
+                    setLogoError(null);
+                    setDraft({ ...draft, logoBase64: '' });
+                  }}
+                  className="inline-flex items-center gap-1 rounded-[4px] border border-[#CCCCCC] bg-white px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-red-400 dark:hover:bg-red-950/30 cursor-pointer"
                 >
+                  <Trash2 className="h-3.5 w-3.5" />
                   Quitar
                 </button>
               )}
             </div>
+            {logoError && (
+              <p className="mt-1.5 text-[11px] text-red-600 dark:text-red-400">{logoError}</p>
+            )}
           </div>
         </div>
       </section>

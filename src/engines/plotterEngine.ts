@@ -24,6 +24,7 @@ export interface PlotterInput {
 
 export interface PlotterLayoutResult {
   valid: boolean;
+  needsInput?: boolean;
   error?: string;
   mode: 'metro_lineal' | 'elementos';
   totalWidthCm: number;
@@ -49,7 +50,29 @@ export function calculatePlotterLayout(input: PlotterInput): PlotterLayoutResult
   const minBillable = Math.max(0, input.minBillableMeters);
 
   if (input.mode === 'metro_lineal') {
-    const rawMeters = Math.max(0.01, input.linearLengthCm / 100);
+    if (input.linearLengthCm <= 0) {
+      return {
+        valid: false,
+        needsInput: true,
+        error: 'Ingresá el largo solicitado en cm.',
+        mode: 'metro_lineal',
+        totalWidthCm,
+        usableWidthCm,
+        rawLinearMeters: 0,
+        dragWasteMeters,
+        calculatedLinearMeters: 0,
+        billableLinearMeters: 0,
+        minApplied: false,
+        columns: 0,
+        rows: 0,
+        rotated: false,
+        piecesCount: 0,
+        previewPieces: [],
+        previewLengthMm: 0,
+      };
+    }
+
+    const rawMeters = input.linearLengthCm / 100;
     const calculated = Number((rawMeters + dragWasteMeters).toFixed(3));
     const billable = Number(Math.max(calculated, minBillable).toFixed(3));
     return {
@@ -79,10 +102,35 @@ export function calculatePlotterLayout(input: PlotterInput): PlotterLayoutResult
     };
   }
 
-  const pW = Math.max(1, input.pieceWidthMm);
-  const pH = Math.max(1, input.pieceHeightMm);
+  if (input.pieceWidthMm <= 0 || input.pieceHeightMm <= 0 || input.quantity <= 0) {
+    return {
+      valid: false,
+      needsInput: true,
+      error:
+        input.pieceWidthMm <= 0 || input.pieceHeightMm <= 0
+          ? 'Ingresá el ancho y alto de la pieza en mm.'
+          : 'Ingresá una cantidad mayor a 0.',
+      mode: 'elementos',
+      totalWidthCm,
+      usableWidthCm,
+      rawLinearMeters: 0,
+      dragWasteMeters,
+      calculatedLinearMeters: 0,
+      billableLinearMeters: 0,
+      minApplied: false,
+      columns: 0,
+      rows: 0,
+      rotated: false,
+      piecesCount: 0,
+      previewPieces: [],
+      previewLengthMm: 0,
+    };
+  }
+
+  const pW = input.pieceWidthMm;
+  const pH = input.pieceHeightMm;
   const gap = Math.max(0, input.gapMm);
-  const qty = Math.max(1, Math.round(input.quantity));
+  const qty = Math.round(input.quantity);
 
   const options: Array<{ w: number; h: number; rotated: boolean }> = [
     { w: pW, h: pH, rotated: false },

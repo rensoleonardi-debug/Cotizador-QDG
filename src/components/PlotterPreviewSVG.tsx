@@ -49,8 +49,16 @@ export const PlotterPreviewSVG: React.FC<PlotterPreviewSVGProps> = ({
         } ${compact ? 'max-h-[190px]' : 'max-h-[240px]'}`}
       >
         {!layout.valid ? (
-          <div className="py-6 text-center text-xs text-red-600 dark:text-red-400">
-            {layout.error ?? 'Las dimensiones superan el ancho útil de la bobina.'}
+          <div
+            className={`py-6 text-center text-xs ${
+              layout.needsInput
+                ? 'text-[#5C5C5C] dark:text-[#B0B0B0]'
+                : 'text-red-600 dark:text-red-400'
+            }`}
+          >
+            {layout.needsInput
+              ? 'Ingresá las medidas o el largo en la unidad seleccionada.'
+              : layout.error ?? 'Las dimensiones superan el ancho útil de la bobina.'}
           </div>
         ) : (
           <svg

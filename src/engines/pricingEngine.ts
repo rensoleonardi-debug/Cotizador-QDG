@@ -14,6 +14,7 @@ import {
   VolumeDiscountTier,
 } from '../types/domain';
 import { calculateImposition, calculateLaserClicks } from './impositionEngine';
+import { formatMetricPair, formatMetricValue } from './metricUnits';
 import { calculatePlotterLayout } from './plotterEngine';
 
 export function roundCommercial(value: number, step: RoundingStep): number {
@@ -93,8 +94,8 @@ function computeLaserItem(
 ): ComputedItemResult {
   const paper = papers.find((p) => p.id === item.paperId) ?? papers[0];
   const selectedFinishings = finishings.filter((f) => item.selectedFinishingIds.includes(f.id));
-  const validQuantities = item.quantities.filter((q) => q > 0).slice(0, 3);
-  const quantities = validQuantities.length > 0 ? validQuantities : [100];
+  const rawQuantities = item.quantities.slice(0, 3);
+  const quantities = rawQuantities.length > 0 ? rawQuantities : [0, 0, 0];
 
   const scales: ScaleBreakdown[] = quantities.map((qty) => {
     const imp = calculateImposition({
@@ -110,11 +111,12 @@ function computeLaserItem(
       allowRotation: item.allowRotation,
       quantity: qty,
       extraSpoilageSheets: item.extraSpoilageSheets,
+      fullPage: item.isFullPage,
     });
 
-    if (!imp.fitsOnSheet) {
+    if (qty <= 0 || !imp.fitsOnSheet) {
       return {
-        quantity: qty,
+        quantity: Math.max(0, qty),
         unitPrice: 0,
         subtotalPrice: 0,
         costTotal: 0,
@@ -122,7 +124,7 @@ function computeLaserItem(
         marginPercent: 0,
         sheetsBase: 0,
         sheetsTotal: 0,
-        piecesPerSheet: 0,
+        piecesPerSheet: imp.piecesPerSheet,
         colorClicks: 0,
         bwClicks: 0,
         volumeDiscountPct: 0,
@@ -198,13 +200,17 @@ function computeLaserItem(
   const safeIdx = Math.min(Math.max(0, item.selectedScaleIndex), scales.length - 1);
   const activeScale = scales[safeIdx];
   const finNames = selectedFinishings.map((f) => f.name);
+  const unit = item.dimensionUnit ?? 'mm';
+  const sizeSummary = item.isFullPage
+    ? `Página completa (${item.sheetPreset === 'CUSTOM' ? formatMetricPair(item.sheetWidthMm, item.sheetHeightMm, unit) : item.sheetPreset})`
+    : formatMetricPair(item.pieceWidthMm, item.pieceHeightMm, unit);
 
   return {
     itemId: item.id,
     activeScale,
     scales,
-    technicalSummary: `${item.pieceWidthMm}×${item.pieceHeightMm} mm · ${paper?.name ?? item.paperName} · Impresión ${item.colorMode}${finNames.length ? ` · ${finNames.join(', ')}` : ''}`,
-    workshopSummary: `Pliego ${item.sheetWidthMm}×${item.sheetHeightMm} mm · ${activeScale.piecesPerSheet ?? 0} u./pliego · ${activeScale.sheetsBase ?? 0} pliegos + ${item.extraSpoilageSheets} demasía = ${activeScale.sheetsTotal ?? 0} pliegos · Modo ${item.colorMode}`,
+    technicalSummary: `${sizeSummary} · ${paper?.name ?? item.paperName} · Impresión ${item.colorMode}${finNames.length ? ` · ${finNames.join(', ')}` : ''}`,
+    workshopSummary: `Pliego ${formatMetricPair(item.sheetWidthMm, item.sheetHeightMm, unit)} · ${item.isFullPage ? 'Página completa (1 u./pliego)' : `${activeScale.piecesPerSheet ?? 0} u./pliego`} · ${activeScale.sheetsBase ?? 0} pliegos + ${item.extraSpoilageSheets} demasía = ${activeScale.sheetsTotal ?? 0} pliegos · Modo ${item.colorMode}`,
   };
 }
 
@@ -215,11 +221,12 @@ function computePlotterItem(
   rolls: VinylRoll[]
 ): ComputedItemResult {
   const roll = rolls.find((r) => r.id === item.rollId) ?? rolls[0];
-  const validQuantities =
+  const quantities =
     item.calculationMode === 'metro_lineal'
       ? [1]
-      : item.quantities.filter((q) => q > 0).slice(0, 3);
-  const quantities = validQuantities.length > 0 ? validQuantities : [1];
+      : item.quantities.slice(0, 3).length > 0
+      ? item.quantities.slice(0, 3)
+      : [0, 0, 0];
 
   const scales: ScaleBreakdown[] = quantities.map((qty) => {
     const layout = calculatePlotterLayout({
@@ -236,9 +243,9 @@ function computePlotterItem(
       allowRotation: item.allowRotation,
     });
 
-    if (!layout.valid) {
+    if (qty <= 0 || !layout.valid) {
       return {
-        quantity: qty,
+        quantity: Math.max(0, qty),
         unitPrice: 0,
         subtotalPrice: 0,
         costTotal: 0,
@@ -306,10 +313,11 @@ function computePlotterItem(
   if (item.includeTransfer) processes.push('Papel Transfer');
   if (item.includeInstallation) processes.push('Colocación');
 
+  const unit = item.dimensionUnit ?? 'mm';
   const sizeInfo =
     item.calculationMode === 'metro_lineal'
-      ? `Corte por metro lineal (${(item.linearLengthCm / 100).toFixed(2)} m)`
-      : `${item.pieceWidthMm}×${item.pieceHeightMm} mm`;
+      ? `Corte por metro lineal (${formatMetricValue(item.linearLengthCm * 10, item.dimensionUnit ?? 'm')})`
+      : formatMetricPair(item.pieceWidthMm, item.pieceHeightMm, unit);
 
   return {
     itemId: item.id,

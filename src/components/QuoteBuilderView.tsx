@@ -20,6 +20,7 @@ import {
   DesignService,
   LaserFinishing,
   LaserQuoteItem,
+  MetricUnit,
   PaperSubstrate,
   PlotterQuoteItem,
   Quote,
@@ -40,6 +41,7 @@ interface QuoteBuilderViewProps {
   onChangeQuote: (updated: Quote) => void;
   onSaveQuote: (quoteToSave: Quote) => Promise<void>;
   onNewQuote: () => void;
+  onSaveSettings?: (updated: StudioSettings) => Promise<void>;
   settings: StudioSettings;
   designServices: DesignService[];
   papers: PaperSubstrate[];
@@ -61,6 +63,7 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
   onChangeQuote,
   onSaveQuote,
   onNewQuote,
+  onSaveSettings,
   settings,
   designServices,
   papers,
@@ -113,29 +116,39 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
   };
 
   const addDesignItem = () => {
-    const svc =
-      designServices.find((s) => s.active && s.id === 'ds-logo') ??
-      designServices.find((s) => s.active) ??
-      designServices[0];
     const newItem: DesignQuoteItem = {
       id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       kind: 'diseno',
-      serviceId: svc?.id,
-      title: svc?.name ?? 'Diseño de Logotipo',
-      category: svc?.category ?? 'Identidad Visual',
-      description: svc?.description ?? '',
+      serviceId: undefined,
+      title: 'Servicio de Diseño Gráfico',
+      category: 'Identidad Visual',
+      description: '',
       pricingMode: 'fija',
-      baseTariff: svc?.basePrice ?? 120000,
-      estimatedHours: svc?.estimatedHours ?? 6,
-      complexity: 'estandar',
-      proposalsIncluded: svc?.defaultProposals ?? 2,
-      revisionsIncluded: svc?.defaultRevisionRounds ?? 2,
+      baseTariff: 0,
+      estimatedHours: 0,
+      complexity: 'basico',
+      proposalsIncluded: 0,
+      revisionsIncluded: 0,
       extraRevisionsCount: 0,
-      extraRevisionPrice: svc?.extraRevisionPrice ?? 15000,
+      extraRevisionPrice: 0,
       includeEditableFiles: false,
       isExpress: false,
     };
     onChangeQuote({ ...quote, items: [...quote.items, newItem] });
+  };
+
+  const activeMetricUnit: MetricUnit = quote.metricUnit ?? 'mm';
+
+  const handleGlobalMetricUnit = (unit: MetricUnit) => {
+    onChangeQuote({
+      ...quote,
+      metricUnit: unit,
+      items: quote.items.map((it) =>
+        it.kind === 'laser' || it.kind === 'plotter'
+          ? { ...it, dimensionUnit: unit }
+          : it
+      ),
+    });
   };
 
   const addLaserItem = () => {
@@ -146,28 +159,30 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
     const newItem: LaserQuoteItem = {
       id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       kind: 'laser',
-      title: 'Tarjetas / Piezas Impresión Láser',
+      title: 'Impresión Láser',
+      isFullPage: false,
+      dimensionUnit: activeMetricUnit,
       paperId: pap?.id ?? '',
       paperName: pap?.name ?? 'Ilustración Mate 300g',
       sheetPreset: 'SRA3',
       sheetWidthMm: 320,
       sheetHeightMm: 450,
-      pieceWidthMm: 90,
-      pieceHeightMm: 50,
-      marginTopMm: 5,
-      marginBottomMm: 5,
-      marginLeftMm: 5,
-      marginRightMm: 5,
-      gapMm: 3,
+      pieceWidthMm: 0,
+      pieceHeightMm: 0,
+      marginTopMm: 0,
+      marginBottomMm: 0,
+      marginLeftMm: 0,
+      marginRightMm: 0,
+      gapMm: 0,
       allowRotation: true,
-      extraSpoilageSheets: 2,
-      colorMode: '4/4',
-      quantities: [100, 250, 500],
+      extraSpoilageSheets: 0,
+      colorMode: '4/0',
+      quantities: [0, 0, 0],
       selectedScaleIndex: 0,
       includePrepressFee: false,
-      prepressPrice: 3500,
-      prepressCost: 1200,
-      selectedFinishingIds: ['fin-guillotina'],
+      prepressPrice: 0,
+      prepressCost: 0,
+      selectedFinishingIds: [],
     };
     onChangeQuote({ ...quote, items: [...quote.items, newItem] });
   };
@@ -180,22 +195,23 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
     const newItem: PlotterQuoteItem = {
       id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       kind: 'plotter',
-      title: 'Vinilo de Corte en Plotter',
+      title: 'Plotter de Corte',
+      dimensionUnit: activeMetricUnit,
       rollId: roll?.id ?? '',
       rollName: roll?.name ?? 'Vinilo Calandrado Mate (61 cm)',
       calculationMode: 'elementos',
-      linearLengthCm: 100,
-      pieceWidthMm: 150,
-      pieceHeightMm: 100,
-      gapMm: 4,
+      linearLengthCm: 0,
+      pieceWidthMm: 0,
+      pieceHeightMm: 0,
+      gapMm: 0,
       allowRotation: true,
-      quantities: [10, 25, 50],
+      quantities: [0, 0, 0],
       selectedScaleIndex: 0,
-      includeWeeding: true,
+      includeWeeding: false,
       weedingMode: 'dificultad',
-      weedingDifficulty: 'media',
-      weedingMinutes: 20,
-      includeTransfer: true,
+      weedingDifficulty: 'baja',
+      weedingMinutes: 0,
+      includeTransfer: false,
       includeInstallation: false,
       installationPrice: 0,
       installationCost: 0,
@@ -268,38 +284,66 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
               </select>
             </div>
 
-            {/* Selector Global Consumidor Final vs Gremio */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                Tarifa global:
-              </span>
-              <div
-                role="group"
-                aria-label="Selector global Consumidor Final o Gremio"
-                className="inline-flex rounded-[4px] border border-[#E2E2E2] bg-[#F3F3F3] p-0.5 dark:border-[#3B3B3B] dark:bg-[#202020]"
-              >
-                <button
-                  type="button"
-                  onClick={() => onChangeQuote({ ...quote, profile: 'consumidor_final' })}
-                  className={`rounded-[3px] px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    quote.profile === 'consumidor_final'
-                      ? 'bg-[#0067C0] text-white dark:bg-[#0078D4]'
-                      : 'text-[#5C5C5C] hover:text-[#1A1A1A] dark:text-[#B0B0B0] dark:hover:text-[#F3F3F3]'
-                  }`}
+            {/* Selector Global Unidad Métrica + Consumidor Final vs Gremio */}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
+                  Unidad:
+                </span>
+                <div
+                  role="group"
+                  aria-label="Selector global de unidad métrica"
+                  className="inline-flex rounded-[4px] border border-[#E2E2E2] bg-[#F3F3F3] p-0.5 dark:border-[#3B3B3B] dark:bg-[#202020]"
                 >
-                  Consumidor Final
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeQuote({ ...quote, profile: 'gremio' })}
-                  className={`rounded-[3px] px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    quote.profile === 'gremio'
-                      ? 'bg-[#0067C0] text-white dark:bg-[#0078D4]'
-                      : 'text-[#5C5C5C] hover:text-[#1A1A1A] dark:text-[#B0B0B0] dark:hover:text-[#F3F3F3]'
-                  }`}
+                  {(['mm', 'cm', 'm'] as MetricUnit[]).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      onClick={() => handleGlobalMetricUnit(u)}
+                      className={`rounded-[3px] px-2.5 py-1 font-mono text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        activeMetricUnit === u
+                          ? 'bg-[#0067C0] text-white dark:bg-[#0078D4]'
+                          : 'text-[#5C5C5C] hover:text-[#1A1A1A] dark:text-[#B0B0B0] dark:hover:text-[#F3F3F3]'
+                      }`}
+                    >
+                      {u === 'm' ? 'metros' : u}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
+                  Tarifa global:
+                </span>
+                <div
+                  role="group"
+                  aria-label="Selector global Consumidor Final o Gremio"
+                  className="inline-flex rounded-[4px] border border-[#E2E2E2] bg-[#F3F3F3] p-0.5 dark:border-[#3B3B3B] dark:bg-[#202020]"
                 >
-                  Gremio
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeQuote({ ...quote, profile: 'consumidor_final' })}
+                    className={`rounded-[3px] px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                      quote.profile === 'consumidor_final'
+                        ? 'bg-[#0067C0] text-white dark:bg-[#0078D4]'
+                        : 'text-[#5C5C5C] hover:text-[#1A1A1A] dark:text-[#B0B0B0] dark:hover:text-[#F3F3F3]'
+                    }`}
+                  >
+                    Consumidor Final
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeQuote({ ...quote, profile: 'gremio' })}
+                    className={`rounded-[3px] px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                      quote.profile === 'gremio'
+                        ? 'bg-[#0067C0] text-white dark:bg-[#0078D4]'
+                        : 'text-[#5C5C5C] hover:text-[#1A1A1A] dark:text-[#B0B0B0] dark:hover:text-[#F3F3F3]'
+                    }`}
+                  >
+                    Gremio
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -601,6 +645,7 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
         settings={settings}
         itemResults={itemResults}
         totals={totals}
+        onSaveSettings={onSaveSettings}
       />
 
       <WorkshopOrderModal

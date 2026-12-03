@@ -4,11 +4,13 @@ import { calculatePlotterLayout } from '../engines/plotterEngine';
 import { formatARS } from '../engines/formatters';
 import {
   ComputedItemResult,
+  MetricUnit,
   PlotterQuoteItem,
   StudioSettings,
   VinylRoll,
   WeedingDifficulty,
 } from '../types/domain';
+import { MetricInput } from './MetricInput';
 import { PlotterPreviewSVG } from './PlotterPreviewSVG';
 
 interface PlotterItemEditorProps {
@@ -29,10 +31,11 @@ export const PlotterItemEditor: React.FC<PlotterItemEditorProps> = ({
   onRemove,
 }) => {
   const selectedRoll = rolls.find((r) => r.id === item.rollId) ?? rolls[0];
+  const unit: MetricUnit = item.dimensionUnit ?? 'mm';
   const activeQty =
     item.calculationMode === 'metro_lineal'
       ? 1
-      : item.quantities[item.selectedScaleIndex] ?? item.quantities[0] ?? 1;
+      : item.quantities[item.selectedScaleIndex] ?? item.quantities[0] ?? 0;
 
   const layout = calculatePlotterLayout({
     mode: item.calculationMode,
@@ -56,8 +59,12 @@ export const PlotterItemEditor: React.FC<PlotterItemEditorProps> = ({
 
   const handleQuantityChange = (idx: number, raw: string) => {
     const next = [...item.quantities];
-    next[idx] = Math.max(0, Math.round(Number(raw) || 0));
-    onChange({ ...item, quantities: next });
+    const parsed = Math.max(0, Math.round(Number(raw) || 0));
+    next[idx] = parsed;
+    const currentActiveQty = next[item.selectedScaleIndex] ?? 0;
+    const nextSelectedScale =
+      parsed > 0 && currentActiveQty <= 0 ? idx : item.selectedScaleIndex;
+    onChange({ ...item, quantities: next, selectedScaleIndex: nextSelectedScale });
   };
 
   return (
@@ -124,33 +131,61 @@ export const PlotterItemEditor: React.FC<PlotterItemEditorProps> = ({
             </select>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-              Modo de cálculo
-            </label>
-            <div className="grid grid-cols-2 gap-1 rounded-[4px] border border-[#E2E2E2] bg-[#F3F3F3] p-0.5 dark:border-[#3B3B3B] dark:bg-[#202020]">
-              <button
-                type="button"
-                onClick={() => onChange({ ...item, calculationMode: 'elementos' })}
-                className={`rounded-[3px] px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  item.calculationMode === 'elementos'
-                    ? 'bg-white text-[#1A1A1A] shadow-xs dark:bg-[#2B2B2B] dark:text-[#F3F3F3]'
-                    : 'text-[#5C5C5C] dark:text-[#B0B0B0]'
-                }`}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+            <div className="sm:col-span-7">
+              <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
+                Modo de cálculo
+              </label>
+              <div className="grid grid-cols-2 gap-1 rounded-[4px] border border-[#E2E2E2] bg-[#F3F3F3] p-0.5 dark:border-[#3B3B3B] dark:bg-[#202020]">
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...item, calculationMode: 'elementos' })}
+                  className={`rounded-[3px] px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    item.calculationMode === 'elementos'
+                      ? 'bg-white text-[#1A1A1A] shadow-xs dark:bg-[#2B2B2B] dark:text-[#F3F3F3]'
+                      : 'text-[#5C5C5C] dark:text-[#B0B0B0]'
+                  }`}
+                >
+                  Por Piezas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...item, calculationMode: 'metro_lineal' })}
+                  className={`rounded-[3px] px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    item.calculationMode === 'metro_lineal'
+                      ? 'bg-white text-[#1A1A1A] shadow-xs dark:bg-[#2B2B2B] dark:text-[#F3F3F3]'
+                      : 'text-[#5C5C5C] dark:text-[#B0B0B0]'
+                  }`}
+                >
+                  Metro Lineal
+                </button>
+              </div>
+            </div>
+
+            <div className="sm:col-span-5">
+              <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
+                Unidad métrica
+              </label>
+              <div
+                role="group"
+                aria-label="Unidad métrica de plotter"
+                className="grid grid-cols-3 gap-0.5 rounded-[4px] border border-[#E2E2E2] bg-[#F3F3F3] p-0.5 dark:border-[#3B3B3B] dark:bg-[#202020]"
               >
-                Por Tamaño y Cantidad
-              </button>
-              <button
-                type="button"
-                onClick={() => onChange({ ...item, calculationMode: 'metro_lineal' })}
-                className={`rounded-[3px] px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  item.calculationMode === 'metro_lineal'
-                    ? 'bg-white text-[#1A1A1A] shadow-xs dark:bg-[#2B2B2B] dark:text-[#F3F3F3]'
-                    : 'text-[#5C5C5C] dark:text-[#B0B0B0]'
-                }`}
-              >
-                Por Metro Lineal Directo
-              </button>
+                {(['mm', 'cm', 'm'] as MetricUnit[]).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => onChange({ ...item, dimensionUnit: u })}
+                    className={`rounded-[3px] px-1.5 py-1 font-mono text-xs font-medium transition-colors cursor-pointer ${
+                      unit === u
+                        ? 'bg-white text-[#0067C0] shadow-xs dark:bg-[#2B2B2B] dark:text-[#4CC2FF]'
+                        : 'text-[#5C5C5C] dark:text-[#B0B0B0]'
+                    }`}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -158,20 +193,21 @@ export const PlotterItemEditor: React.FC<PlotterItemEditorProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                  Largo solicitado (cm)
+                  Largo solicitado ({unit})
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  aria-label="Largo solicitado en centímetros"
-                  value={item.linearLengthCm}
-                  onChange={(e) =>
+                <MetricInput
+                  canonicalValue={item.linearLengthCm}
+                  canonicalBase="cm"
+                  unit={unit}
+                  minCanonical={0}
+                  ariaLabel={`Largo solicitado en ${unit}`}
+                  className="fluent-input w-full px-2.5 py-1.5 font-mono text-xs tabular-nums"
+                  onChangeCanonical={(nextCm) =>
                     onChange({
                       ...item,
-                      linearLengthCm: Math.max(1, Number(e.target.value) || 1),
+                      linearLengthCm: Math.max(0, nextCm),
                     })
                   }
-                  className="fluent-input w-full px-2.5 py-1.5 font-mono text-xs tabular-nums"
                 />
               </div>
               <div className="rounded-[4px] border border-[#E2E2E2] bg-[#F9F9F9] px-3 py-1.5 text-xs dark:border-[#3B3B3B] dark:bg-[#252525]">
@@ -185,57 +221,54 @@ export const PlotterItemEditor: React.FC<PlotterItemEditorProps> = ({
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 items-end gap-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                    Ancho pieza (mm)
+                  <label className="mb-1 block text-[11px] font-medium text-[#5C5C5C] dark:text-[#B0B0B0] whitespace-nowrap">
+                    Ancho pieza ({unit})
                   </label>
-                  <input
-                    type="number"
-                    min={5}
-                    aria-label="Ancho de pieza de vinilo en mm"
-                    value={item.pieceWidthMm}
-                    onChange={(e) =>
+                  <MetricInput
+                    canonicalValue={item.pieceWidthMm}
+                    unit={unit}
+                    minCanonical={0}
+                    ariaLabel={`Ancho de pieza de vinilo en ${unit}`}
+                    onChangeCanonical={(nextMm) =>
                       onChange({
                         ...item,
-                        pieceWidthMm: Math.max(5, Number(e.target.value) || 5),
+                        pieceWidthMm: Math.max(0, nextMm),
                       })
                     }
-                    className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                    Alto pieza (mm)
+                  <label className="mb-1 block text-[11px] font-medium text-[#5C5C5C] dark:text-[#B0B0B0] whitespace-nowrap">
+                    Alto pieza ({unit})
                   </label>
-                  <input
-                    type="number"
-                    min={5}
-                    aria-label="Alto de pieza de vinilo en mm"
-                    value={item.pieceHeightMm}
-                    onChange={(e) =>
+                  <MetricInput
+                    canonicalValue={item.pieceHeightMm}
+                    unit={unit}
+                    minCanonical={0}
+                    ariaLabel={`Alto de pieza de vinilo en ${unit}`}
+                    onChangeCanonical={(nextMm) =>
                       onChange({
                         ...item,
-                        pieceHeightMm: Math.max(5, Number(e.target.value) || 5),
+                        pieceHeightMm: Math.max(0, nextMm),
                       })
                     }
-                    className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#5C5C5C] dark:text-[#B0B0B0]">
-                    Separación (mm)
+                  <label className="mb-1 block text-[11px] font-medium text-[#5C5C5C] dark:text-[#B0B0B0] whitespace-nowrap">
+                    Separación ({unit})
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.5}
-                    aria-label="Separación entre cortes en mm"
-                    value={item.gapMm}
-                    onChange={(e) =>
-                      onChange({ ...item, gapMm: Math.max(0, Number(e.target.value) || 0) })
+                  <MetricInput
+                    canonicalValue={item.gapMm}
+                    unit={unit}
+                    minCanonical={0}
+                    fineStep
+                    ariaLabel={`Separación entre cortes en ${unit}`}
+                    onChangeCanonical={(nextMm) =>
+                      onChange({ ...item, gapMm: Math.max(0, nextMm) })
                     }
-                    className="fluent-input w-full px-2 py-1.5 font-mono text-xs tabular-nums"
                   />
                 </div>
               </div>
@@ -302,13 +335,13 @@ export const PlotterItemEditor: React.FC<PlotterItemEditorProps> = ({
                     <div className="flex items-center gap-1">
                       <input
                         type="number"
-                        min={1}
+                        min={0}
                         aria-label="Minutos estimados de pelado"
                         value={item.weedingMinutes}
                         onChange={(e) =>
                           onChange({
                             ...item,
-                            weedingMinutes: Math.max(1, Number(e.target.value) || 1),
+                            weedingMinutes: Math.max(0, Number(e.target.value) || 0),
                           })
                         }
                         className="fluent-input w-14 px-1.5 py-1 font-mono text-[11px] tabular-nums"
@@ -445,7 +478,7 @@ export const PlotterItemEditor: React.FC<PlotterItemEditorProps> = ({
                         min={0}
                         placeholder={`Escala ${idx + 1}`}
                         aria-label={`Cantidad escala plotter ${idx + 1}`}
-                        value={qVal || ''}
+                        value={qVal}
                         onChange={(e) => handleQuantityChange(idx, e.target.value)}
                         className="fluent-input w-14 px-1.5 py-1 font-mono text-xs tabular-nums"
                       />

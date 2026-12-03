@@ -3,6 +3,7 @@ import { Printer, Wrench, X } from 'lucide-react';
 import { calculateImposition } from '../engines/impositionEngine';
 import { calculatePlotterLayout } from '../engines/plotterEngine';
 import { formatDateAR } from '../engines/formatters';
+import { formatMetricPair, formatMetricValue } from '../engines/metricUnits';
 import {
   LaserFinishing,
   Quote,
@@ -70,15 +71,25 @@ export const WorkshopOrderModal: React.FC<WorkshopOrderModalProps> = ({
         <div className="flex-1 overflow-y-auto bg-[#EBEBEB] p-6 dark:bg-[#1A1A1A]">
           <div className="print-only-sheet mx-auto max-w-[780px] rounded-[4px] bg-white p-8 text-[#1A1A1A] shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#1A1A1A] pb-4">
-              <div>
-                <div className="text-xs font-semibold tracking-wider text-[#0067C0]">
-                  ORDEN DE PRODUCCIÓN INTERNA · SIN PRECIOS
+              <div className="flex items-start gap-3">
+                {settings.logoBase64 && (
+                  <img
+                    src={settings.logoBase64}
+                    alt={settings.studioName}
+                    className="h-12 max-w-[110px] w-auto rounded-[4px] object-contain"
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+                <div>
+                  <div className="text-xs font-semibold tracking-wider text-[#0067C0]">
+                    ORDEN DE PRODUCCIÓN INTERNA · SIN PRECIOS
+                  </div>
+                  <h1 className="mt-1 text-xl font-bold">{quote.projectTitle || 'Orden de Taller'}</h1>
+                  <p className="mt-0.5 text-xs text-[#5C5C5C]">
+                    Cliente: <strong>{quote.clientName || 'Sin especificar'}</strong>
+                    {quote.clientCompany ? ` (${quote.clientCompany})` : ''}
+                  </p>
                 </div>
-                <h1 className="mt-1 text-xl font-bold">{quote.projectTitle || 'Orden de Taller'}</h1>
-                <p className="mt-0.5 text-xs text-[#5C5C5C]">
-                  Cliente: <strong>{quote.clientName || 'Sin especificar'}</strong>
-                  {quote.clientCompany ? ` (${quote.clientCompany})` : ''}
-                </p>
               </div>
               <div className="text-right font-mono text-xs">
                 <div className="text-base font-bold">{quote.number}</div>
@@ -123,7 +134,7 @@ export const WorkshopOrderModal: React.FC<WorkshopOrderModalProps> = ({
                 }
 
                 if (item.kind === 'laser') {
-                  const qty = item.quantities[item.selectedScaleIndex] ?? item.quantities[0] ?? 100;
+                  const qty = item.quantities[item.selectedScaleIndex] ?? item.quantities[0] ?? 0;
                   const imp = calculateImposition({
                     sheetWidthMm: item.sheetWidthMm,
                     sheetHeightMm: item.sheetHeightMm,
@@ -137,11 +148,14 @@ export const WorkshopOrderModal: React.FC<WorkshopOrderModalProps> = ({
                     allowRotation: item.allowRotation,
                     quantity: qty,
                     extraSpoilageSheets: item.extraSpoilageSheets,
+                    fullPage: item.isFullPage,
                   });
 
                   const itemFins = finishings.filter((f) =>
                     item.selectedFinishingIds.includes(f.id)
                   );
+
+                  const laserUnit = item.dimensionUnit ?? 'mm';
 
                   return (
                     <div
@@ -163,12 +177,23 @@ export const WorkshopOrderModal: React.FC<WorkshopOrderModalProps> = ({
                             <strong>Sustrato exacto:</strong> {item.paperName}
                           </div>
                           <div>
-                            <strong>Pliego de máquina:</strong> {item.sheetWidthMm} ×{' '}
-                            {item.sheetHeightMm} mm ({item.sheetPreset})
+                            <strong>Pliego de máquina:</strong>{' '}
+                            {formatMetricPair(item.sheetWidthMm, item.sheetHeightMm, laserUnit)} (
+                            {item.sheetPreset})
                           </div>
                           <div>
-                            <strong>Medida de pieza:</strong> {item.pieceWidthMm} ×{' '}
-                            {item.pieceHeightMm} mm (calle {item.gapMm} mm)
+                            <strong>Medida de pieza:</strong>{' '}
+                            {item.isFullPage
+                              ? `Página completa (${formatMetricPair(
+                                  item.sheetWidthMm,
+                                  item.sheetHeightMm,
+                                  laserUnit
+                                )})`
+                              : `${formatMetricPair(
+                                  item.pieceWidthMm,
+                                  item.pieceHeightMm,
+                                  laserUnit
+                                )} (calle ${formatMetricValue(item.gapMm, laserUnit)})`}
                           </div>
                           <div>
                             <strong>Configuración impresión:</strong> {item.colorMode} ·{' '}
@@ -194,7 +219,7 @@ export const WorkshopOrderModal: React.FC<WorkshopOrderModalProps> = ({
                           </div>
                         </div>
 
-                        <ImpositionPreviewSVG imposition={imp} compact forceLight />
+                        <ImpositionPreviewSVG imposition={imp} unit={laserUnit} compact forceLight />
                       </div>
                     </div>
                   );
@@ -248,8 +273,13 @@ export const WorkshopOrderModal: React.FC<WorkshopOrderModalProps> = ({
                         </div>
                         {item.calculationMode === 'elementos' && (
                           <div>
-                            <strong>Medida pieza:</strong> {item.pieceWidthMm} ×{' '}
-                            {item.pieceHeightMm} mm · Calle {item.gapMm} mm
+                            <strong>Medida pieza:</strong>{' '}
+                            {formatMetricPair(
+                              item.pieceWidthMm,
+                              item.pieceHeightMm,
+                              item.dimensionUnit ?? 'mm'
+                            )}{' '}
+                            · Calle {formatMetricValue(item.gapMm, item.dimensionUnit ?? 'mm')}
                           </div>
                         )}
                         <div className="pt-1">
