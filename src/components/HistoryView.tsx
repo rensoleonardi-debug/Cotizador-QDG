@@ -10,7 +10,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { computeItemPricing, computeQuoteTotals } from '../engines/pricingEngine';
-import { formatARS, formatDateAR, generateWhatsAppMessage } from '../engines/formatters';
+import { copyTextToClipboard, formatARS, formatDateAR, generateWhatsAppMessage } from '../engines/formatters';
 import {
   ComputedItemResult,
   LaserFinishing,
@@ -121,7 +121,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     if (!data) return;
     const totals = computeQuoteTotals(Object.values(data.itemResults), q.depositPercent);
     const msg = generateWhatsAppMessage(q, settings, data.itemResults, totals);
-    await navigator.clipboard.writeText(msg);
+    await copyTextToClipboard(msg);
     setCopiedId(q.id);
     setTimeout(() => setCopiedId(null), 2000);
   };

@@ -12,7 +12,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { computeItemPricing, computeQuoteTotals } from '../engines/pricingEngine';
-import { generateWhatsAppMessage } from '../engines/formatters';
+import { copyTextToClipboard, generateWhatsAppMessage } from '../engines/formatters';
 import {
   Client,
   ComputedItemResult,
@@ -249,7 +249,7 @@ export const QuoteBuilderView: React.FC<QuoteBuilderViewProps> = ({
 
   const handleCopyWhatsApp = async () => {
     const text = generateWhatsAppMessage(quote, settings, itemResults, totals);
-    await navigator.clipboard.writeText(text);
+    await copyTextToClipboard(text);
     setCopiedWA(true);
     setTimeout(() => setCopiedWA(false), 2500);
   };

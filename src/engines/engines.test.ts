@@ -13,6 +13,7 @@ import {
   unitToMm,
 } from './metricUnits';
 import { detectPdfImageFormat, isValidLogoFile } from './logoHelper';
+import { buildShareablePriceList, formatPriceListWhatsApp } from './priceListEngine';
 import {
   LaserFinishing,
   PaperSubstrate,
@@ -593,4 +594,81 @@ test('logoHelper valida archivos JPG/PNG y detecta formato PDF correctamente', (
   assert.equal(detectPdfImageFormat('data:image/jpg;base64,/9j/4AAQ'), 'JPEG');
   assert.equal(detectPdfImageFormat('data:image/png;base64,iVBORw0KGgo'), 'PNG');
 });
+
+test('priceListEngine aplica descuentos Gremio vs Consumidor Final y respeta ítems seleccionados', () => {
+  const designCatalog = [
+    {
+      id: 'ds1',
+      category: 'Identidad Visual' as const,
+      name: 'Diseño de Logotipo',
+      description: 'Marca',
+      basePrice: 100000,
+      estimatedHours: 6,
+      defaultProposals: 3,
+      defaultRevisionRounds: 2,
+      extraRevisionPrice: 15000,
+      active: true,
+    },
+  ];
+
+  const cfList = buildShareablePriceList(
+    {
+      profile: 'consumidor_final',
+      selectedPaperIds: ['p1'],
+      selectedRollIds: ['r1'],
+      selectedDesignIds: ['ds1'],
+      selectedFinishingIds: [],
+      includeLaserClicks: true,
+      includeBankDetails: false,
+      customNote: 'Precios vigentes.',
+    },
+    mockSettings,
+    mockPapers,
+    mockRolls,
+    designCatalog,
+    mockFinishings,
+    '2026-12-03T12:00:00.000Z'
+  );
+
+  assert.equal(cfList.profileLabel, 'Consumidor Final');
+  assert.equal(cfList.totalItems, 3);
+  assert.equal(cfList.sections.length, 3); // papers, rolls, design (finishings excluido)
+  assert.equal(cfList.sections[0].entries[0].price, 650);
+  assert.equal(cfList.sections[1].entries[0].price, 12000);
+  assert.equal(cfList.sections[2].entries[0].price, 100000);
+  assert.equal(cfList.laserClicks.colorClickPrice, 380);
+
+  const gremioList = buildShareablePriceList(
+    {
+      profile: 'gremio',
+      selectedPaperIds: ['p1'],
+      selectedRollIds: [],
+      selectedDesignIds: ['ds1'],
+      selectedFinishingIds: ['f1'],
+      includeLaserClicks: true,
+      includeBankDetails: true,
+      customNote: '',
+    },
+    mockSettings,
+    mockPapers,
+    mockRolls,
+    designCatalog,
+    mockFinishings,
+    '2026-12-03T12:00:00.000Z'
+  );
+
+  assert.equal(gremioList.profileLabel, 'Gremio');
+  assert.equal(gremioList.sections.find((s) => s.key === 'rolls'), undefined);
+  // Descuento Gremio Láser 22%: 650 * 0.78 = 507; Diseño 20%: 100000 * 0.8 = 80000
+  assert.equal(gremioList.sections[0].entries[0].price, 507);
+  assert.equal(gremioList.sections[2].entries[0].price, 80000);
+  assert.equal(gremioList.laserClicks.colorClickPrice, 296);
+
+  const wa = formatPriceListWhatsApp(gremioList, mockSettings);
+  assert.ok(wa.includes('*Lista de Precios — Gremio*'));
+  assert.ok(wa.includes('Ilustración Mate 300g'));
+  assert.ok(!wa.includes('Vinilo Calandrado Mate 61cm'));
+  assert.ok(wa.includes('ESTUDIO.AUSTRAL.MP'));
+});
+
 

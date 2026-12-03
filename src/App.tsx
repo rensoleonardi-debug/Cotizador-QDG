@@ -520,6 +520,7 @@ export default function App() {
               )}
               {section === 'tarifarios' && (
                 <TariffsView
+                  settings={settings}
                   designServices={designServices}
                   papers={papers}
                   finishings={finishings}

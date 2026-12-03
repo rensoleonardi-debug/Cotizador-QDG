@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Plus, RefreshCw, Share2, Trash2 } from 'lucide-react';
 import { formatARS } from '../engines/formatters';
 import { roundCommercial } from '../engines/pricingEngine';
 import {
@@ -8,10 +8,13 @@ import {
   LaserFinishing,
   PaperSubstrate,
   RoundingStep,
+  StudioSettings,
   VinylRoll,
 } from '../types/domain';
+import { PriceListShareModal } from './PriceListShareModal';
 
 interface TariffsViewProps {
+  settings: StudioSettings;
   designServices: DesignService[];
   papers: PaperSubstrate[];
   finishings: LaserFinishing[];
@@ -41,6 +44,7 @@ interface TariffsViewProps {
 type TariffTab = 'papers' | 'rolls' | 'design' | 'finishings';
 
 export const TariffsView: React.FC<TariffsViewProps> = ({
+  settings,
   designServices,
   papers,
   finishings,
@@ -56,6 +60,7 @@ export const TariffsView: React.FC<TariffsViewProps> = ({
   onBulkUpdatePrices,
 }) => {
   const [activeTab, setActiveTab] = useState<TariffTab>('papers');
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [bulkTarget, setBulkTarget] = useState<
     'all_papers' | 'paper_ilustracion' | 'all_rolls' | 'all_design' | 'all_finishings'
   >('all_papers');
@@ -286,19 +291,30 @@ export const TariffsView: React.FC<TariffsViewProps> = ({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (activeTab === 'papers') handleAddPaper();
-            else if (activeTab === 'rolls') handleAddRoll();
-            else if (activeTab === 'design') handleAddDesign();
-            else handleAddFinishing();
-          }}
-          className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:bg-[#F3F3F3] dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-[#F3F3F3] dark:hover:bg-[#353535] cursor-pointer"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Agregar nuevo ítem
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShareModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#0067C0] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#005A9E] dark:bg-[#0078D4] dark:hover:bg-[#106EBE] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Compartir lista de precios
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTab === 'papers') handleAddPaper();
+              else if (activeTab === 'rolls') handleAddRoll();
+              else if (activeTab === 'design') handleAddDesign();
+              else handleAddFinishing();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#CCCCCC] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:bg-[#F3F3F3] dark:border-[#505050] dark:bg-[#2B2B2B] dark:text-[#F3F3F3] dark:hover:bg-[#353535] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Agregar nuevo ítem
+          </button>
+        </div>
       </div>
 
       {/* Tabla del catálogo activo */}
@@ -674,6 +690,18 @@ export const TariffsView: React.FC<TariffsViewProps> = ({
           </table>
         )}
       </div>
+
+      {shareModalOpen && (
+        <PriceListShareModal
+          isOpen={shareModalOpen}
+          onClose={() => setShareModalOpen(false)}
+          settings={settings}
+          papers={papers}
+          rolls={rolls}
+          designServices={designServices}
+          finishings={finishings}
+        />
+      )}
     </div>
   );
 };
